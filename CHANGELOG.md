@@ -2,6 +2,15 @@
 
 All dates are 2026-12-29.
 
+## 0.9.0
+- App-style layout with Animals, Requests and Settings tabs
+- Delete your own account and data, after confirming by email
+- Deleting an animal, changing email or password also need email confirmation
+- Free plan limited to 2 animals
+- "Forgot password?" sends a login link
+- Security hardening: content security policy, pinned and verified libraries, no text from links shown on screen, frame blocking
+- Database upgrade required
+
 ## 0.8.1
 - Phones now load the newest version of the site files instead of an old saved copy
 - Clearer message when the email sending limit is reached

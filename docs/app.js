@@ -1,10 +1,16 @@
+"use strict";
+// refuse to run inside someone else's frame (clickjacking)
+if (window.top !== window.self) { document.documentElement.replaceChildren(); throw new Error("framed"); }
 const $ = id => document.getElementById(id);
 // read the address before supabase-js clears it (confirmation links return here)
 const returned = new URLSearchParams(location.hash.slice(1));
 const here = location.origin + location.pathname;
 const confirmedPage = new URL("confirmed.html", here).href;
 const sb = supabase.createClient(ZIO_CONFIG.url, ZIO_CONFIG.key);
-let map, markers, timer, tagCode = "";
+const FREE_LIMIT = 2;   // the database enforces this; here it is only for the text on screen
+const wantsConfirm = new URLSearchParams(location.search).has("confirm");
+let map, markers, timer, tagCode = "", me = null, tab = "animals";
+const openRows = new Set();
 
 // All user text goes through textContent, never HTML
 function el(tag, text, cls) { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; }
@@ -12,7 +18,10 @@ function btn(text, fn, cls) { const b = el("button", text, cls); b.type = "butto
 function show(id) { for (const s of document.querySelectorAll("section")) s.hidden = s.id !== id; }
 function say(t) {
   if (/email rate limit/i.test(t || "")) t = T("We cannot send more emails right now. Please try again later.");
-  $("status").textContent = t || ""; if (t) scrollTo(0, 0); }
+  else if (/ANIMAL_LIMIT/.test(t || "")) t = T("The free plan allows 2 animals.");
+  else if (/CONFIRM_EMAIL_FIRST/.test(t || "")) t = T("Confirm by email first.");
+  $("status").textContent = t || ""; if (t) scrollTo(0, 0);
+}
 function check({ data, error }) { if (error) throw error; return data; }
 function fields(form) { const o = {}; new FormData(form).forEach((v, k) => { if (typeof v === "string") o[k] = v.trim(); }); return o; }
 const photoUrl = path => sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
@@ -86,9 +95,72 @@ $("contactForm").onsubmit = async e => {
   button.disabled = false;
 };
 
-// ---------- owner panel ----------
+// ---------- email confirmation for major actions ----------
+// The database checks this too. The check here only decides which buttons to offer.
+async function confirmedMinutes() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return 0;
+  const part = data.session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  const amr = JSON.parse(atob(part)).amr || [];
+  const last = Math.max(0, ...amr.filter(e => e.method === "otp" || e.method === "magiclink").map(e => e.timestamp));
+  return Math.max(0, Math.ceil((last + 600 - Date.now() / 1000) / 60));
+}
+
+async function sendConfirmLink(email) {
+  check(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: here + "?confirm=1" } }));
+  say(T("Check your email and press the link on this phone, in this browser."));
+}
+
+async function needConfirm() {
+  if (await confirmedMinutes()) return false;
+  openTab("settings");
+  $("security").open = true;
+  say(T("Confirm by email first."));
+  return true;
+}
+
+async function drawSecurity() {
+  const min = await confirmedMinutes();
+  $("unlockState").textContent = min ? T("Confirmed. Unlocked for {m} more minutes.", { m: min }) : T("Locked. Confirm by email to make major changes.");
+  $("unlock").hidden = !!min;
+  $("locked").disabled = !min;
+  $("deleteAccount").disabled = !min;
+}
+
+// Runs an action and shows its error, if any
+async function act(fn) {
+  try { await fn(); } catch (e) { say(T(e.message)); }
+}
+
+// Two taps for anything that can't be undone
+function twoTap(button, fn) {
+  const first = button.textContent;
+  let armed = false;
+  button.onclick = () => act(async () => {
+    if (!armed) {
+      armed = true; button.textContent = T("Tap again to delete for good");
+      setTimeout(() => { armed = false; button.textContent = first; }, 5000);
+      return;
+    }
+    armed = false; button.textContent = first;
+    await fn();
+  });
+  return button;
+}
+
+// ---------- the app ----------
+function openTab(name) {
+  tab = name;
+  say("");
+  for (const v of document.querySelectorAll("[data-view]")) v.hidden = v.dataset.view !== name;
+  for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-current", String(b.dataset.tab === name));
+  if (name === "settings") act(drawSecurity);
+  if (name === "requests") act(() => drawRequests(true));
+  scrollTo(0, 0);
+}
+
 async function showPanel() {
-  const me = check(await sb.from("profiles").select("*").maybeSingle());
+  me = check(await sb.from("profiles").select("*").maybeSingle());
   if (!me) {
     // a remembered login for a deleted account, or an account older than the database setup
     await sb.auth.signOut({ scope: "local" });
@@ -96,82 +168,105 @@ async function showPanel() {
     return say(T("This account has no profile. Please create it again."));
   }
   $("hello").textContent = T("Hi, ") + me.full_name;
-  $("mine").textContent = [me.email, me.phone, me.address, me.postcode + " " + me.city, me.country].join(" · ");
+  const lines = [["Full name", me.full_name], ["Email", me.email], ["Phone", me.phone],
+    ["Address", me.address + ", " + me.postcode + " " + me.city + ", " + me.country],
+    ["Emergency phone (optional)", me.backup_phone]].filter(l => l[1]);
+  $("myData").replaceChildren(...lines.flatMap(([k, v]) => [el("dt", T(k)), el("dd", v)]));
+  $("langSlot").append($("lang"));
   show("panel");
-  await Promise.all([drawAnimals(), drawRequests(true)]);
+  openTab(tab);
+  await Promise.all([drawAnimals(), drawRequests(false)]);
   clearInterval(timer);
-  timer = setInterval(() => drawRequests(false).catch(e => say(T(e.message))), 20000);
+  timer = setInterval(() => { act(() => drawRequests(false)); if (tab === "settings") act(drawSecurity); }, 20000);
 }
 
 async function drawAnimals() {
   const list = check(await sb.from("animals").select("*").order("created_at"));
-  $("animals").replaceChildren(...list.map(animalRow));
-  if (!list.length) $("animals").append(el("p", T("No animals yet.")));
+  $("animals").replaceChildren(...list.map(animalCard));
+  if (!list.length) $("animals").append(el("p", T("No animals yet."), "mut"));
+  const free = me.plan !== "paid", full = free && list.length >= FREE_LIMIT;
+  const count = free ? T("Free plan: {n} of {max} animals", { n: list.length, max: FREE_LIMIT }) : T("Paid plan");
+  $("count").textContent = count;
+  $("planText").textContent = count;
+  $("addBox").hidden = full;
+  $("full").hidden = !full;
 }
 
-function animalRow(a) {
-  const row = el("div", "", "row");
-  if (a.photo_path) row.append(photo(a));
-  row.append(el("h3", a.name), el("p", describe(a)),
-    el("p", [a.born && T("Born ") + a.born, a.chip && T("Chip ") + a.chip].filter(Boolean).join(" · "), "mut"));
-  if (a.missing) row.append(el("p", T("Reported missing"), "missing"));
+const labelled = (text, input) => { const l = el("label", T(text)); l.append(input); return l; };
+function group(title, ...children) {
+  const g = el("div", "", "group");
+  g.append(el("h4", T(title)), ...children);
+  return g;
+}
+
+function animalCard(a) {
+  const card = el("details", "", "card");
+  card.open = openRows.has(a.id);
+  card.ontoggle = () => card.open ? openRows.add(a.id) : openRows.delete(a.id);
+  const top = el("summary");
+  const thumb = a.photo_path ? photo(a) : el("span", "\u{1F43E}");
+  thumb.className = "thumb";
+  const title = el("span");
+  title.append(el("strong", a.name), el("span", describe(a), "mut"));
+  if (a.missing) title.append(el("span", T("Reported missing"), "missing"));
+  top.append(thumb, title);
+  card.append(top);
+  if (a.photo_path) card.append(photo(a));
+  card.append(el("p", [a.born && T("Born ") + a.born, a.chip && T("Chip ") + a.chip].filter(Boolean).join(" · "), "mut"));
 
   const notes = el("textarea"); notes.value = a.notes || ""; notes.maxLength = 300;
   const file = el("input"); file.type = "file"; file.accept = "image/*";
   const phone = el("input"); phone.type = "checkbox"; phone.checked = a.show_phone;
-  const msg = el("input"); msg.value = a.missing_message || ""; msg.maxLength = 300; msg.placeholder = T("Last seen, what to do");
-  const label = (text, input) => { const l = el("label", T(text)); l.append(input); return l; };
   const phoneLabel = el("label"); phoneLabel.append(phone, T("Show my phone number to finders"));
+  const msg = el("input"); msg.value = a.missing_message || ""; msg.maxLength = 300; msg.placeholder = T("Last seen, what to do");
 
-  const save = async changes => {
-    try {
-      check(await sb.from("animals").update(changes).eq("id", a.id));
-      say(T("{name} updated.", { name: a.name })); await drawAnimals();
-    } catch (e) { say(T(e.message)); }
+  const update = async changes => {
+    check(await sb.from("animals").update(changes).eq("id", a.id));
+    await drawAnimals();
+    say(T("{name} updated.", { name: a.name }));
   };
 
-  const link = location.origin + location.pathname + "#t=" + a.tag_code;
+  const link = here + "#t=" + a.tag_code;
   const box = el("input"); box.value = link; box.readOnly = true;
 
-  let armed = false;
-  const del = btn(T("Delete"), async () => {
-    if (!armed) { armed = true; del.textContent = T("Tap again to delete for good"); return; }
-    try {
-      check(await sb.from("animals").delete().eq("id", a.id));
-      await removePhoto(a.photo_path);
-      await Promise.all([drawAnimals(), drawRequests(true)]);
-    } catch (e) { say(T(e.message)); }
-  }, "alt");
+  const del = twoTap(btn(T("Delete animal"), null, "danger"), async () => {
+    if (await needConfirm()) return;
+    const gone = check(await sb.from("animals").delete().eq("id", a.id).select("id"));
+    if (!gone.length) throw new Error("CONFIRM_EMAIL_FIRST");
+    await removePhoto(a.photo_path);
+    openRows.delete(a.id);
+    await Promise.all([drawAnimals(), drawRequests(false)]);
+  });
 
-  row.append(
-    label("Notes (shown to finders)", notes), label("New picture", file), phoneLabel,
-    btn(T("Save changes"), async () => {
-      try {
+  card.append(
+    group("Details", labelled("Notes (shown to finders)", notes), labelled("New picture", file), phoneLabel,
+      btn(T("Save changes"), () => act(async () => {
         const changes = { notes: notes.value.trim(), show_phone: phone.checked };
         if (file.files[0]) changes.photo_path = await uploadPhoto(file.files[0], a.owner);
-        await save(changes);
+        await update(changes);
         if (changes.photo_path) await removePhoto(a.photo_path);
-      } catch (e) { say(T(e.message)); }
-    }),
-    label("Missing message", msg),
-    btn(T(a.missing ? "Mark as found" : "Report missing"), () => save({ missing: !a.missing, missing_message: msg.value.trim() })),
-    label("NFC tag link", box),
-    btn(T("Copy tag link"), async () => {
-      try { await navigator.clipboard.writeText(link); say(T("Link copied.")); }
-      catch { box.select(); say(T("Copy the link from the box.")); }
-    }, "alt"),
-    del);
-  return row;
+      }))),
+    group("Missing", labelled("Missing message", msg),
+      btn(T(a.missing ? "Mark as found" : "Report missing"), () => act(() => update({ missing: !a.missing, missing_message: msg.value.trim() })))),
+    group("NFC tag", labelled("NFC tag link", box),
+      btn(T("Copy tag link"), async () => {
+        try { await navigator.clipboard.writeText(link); say(T("Link copied.")); }
+        catch { box.select(); say(T("Copy the link from the box.")); }
+      }, "alt")),
+    group("Remove", el("p", T("Needs email confirmation."), "mut"), del));
+  return card;
 }
 
 async function drawRequests(fit) {
   const list = check(await sb.from("requests").select("*, animals(name)").order("created_at", { ascending: false }).limit(100));
+  $("badge").textContent = list.length || "";
   const out = $("reqs");
   out.replaceChildren();
   if (!list.length) out.append(el("p", T("None yet."), "mut"));
   const points = list.filter(r => r.lat != null && r.lng != null);
   $("map").hidden = !points.length;
-  if (points.length) {
+  // a map can only be measured while its tab is visible
+  if (points.length && tab === "requests") {
     if (!map) {
       map = L.map("map");
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
@@ -187,24 +282,24 @@ async function drawRequests(fit) {
     if (fit) map.fitBounds(points.map(r => [r.lat, r.lng]), { maxZoom: 16, padding: [30, 30] });
   }
   for (const r of list) {
-    const row = el("div", "", "row");
+    const row = el("div", "", "card");
     row.append(el("h3", r.animals.name + T(r.auto ? ": scanned while missing" : ": contact request")),
       el("p", new Date(r.created_at).toLocaleString(LANG), "mut"));
     if (r.message) row.append(el("p", r.message));
     if (r.finder_contact) row.append(el("p", T("Finder: ") + r.finder_contact));
     if (r.lat != null) {
       row.append(el("p", T("Location accuracy about {m} m", { m: Math.round(r.accuracy || 0) }), "mut"));
-      row.append(btn(T("Show on map"), () => { map.setView([r.lat, r.lng], 17); $("map").scrollIntoView(); }, "alt"));
+      row.append(btn(T("Show on map"), () => { if (map) map.setView([r.lat, r.lng], 17); $("map").scrollIntoView(); }, "alt"));
     } else row.append(el("p", T("No location shared."), "mut"));
-    row.append(btn(T("Delete"), async () => {
-      try { check(await sb.from("requests").delete().eq("id", r.id)); await drawRequests(false); }
-      catch (e) { say(T(e.message)); }
-    }, "alt"));
+    row.append(btn(T("Delete"), () => act(async () => {
+      check(await sb.from("requests").delete().eq("id", r.id));
+      await drawRequests(false);
+    }), "alt"));
     out.append(row);
   }
 }
 
-// ---------- login and sign-up ----------
+// ---------- forms ----------
 async function submit(form, fn) {
   const button = form.querySelector("button");
   button.disabled = true; say("");
@@ -212,53 +307,81 @@ async function submit(form, fn) {
   catch (e) { say(T(e.message)); }
   button.disabled = false;
 }
-$("loginForm").onsubmit = e => {
-  e.preventDefault();
-  submit(e.target, async f => { check(await sb.auth.signInWithPassword({ email: f.email, password: e.target.elements.password.value })); await showPanel(); });
-};
-$("signupForm").onsubmit = e => {
-  e.preventDefault();
-  submit(e.target, async () => {
-    const { email, password, ...data } = fields(e.target);
-    const res = check(await sb.auth.signUp({ email, password: e.target.elements.password.value, options: { data, emailRedirectTo: confirmedPage } }));
-    if (!res.session) { e.target.reset(); show("login"); say(T("Check your email and press the confirmation link, then log in.")); return; }
-    await showPanel();
-  });
-};
-$("animalForm").onsubmit = e => {
-  e.preventDefault();
-  submit(e.target, async f => {
-    const row = { name: f.name, species: f.species, breed: f.breed, sex: f.sex, born: f.born || null,
-      colour: f.colour, chip: f.chip || null, notes: f.notes, show_phone: e.target.elements.show_phone.checked };
-    const file = e.target.elements.photo.files[0];
-    if (file) {
-      const { data } = await sb.auth.getSession();
-      row.photo_path = await uploadPhoto(file, data.session.user.id);
-    }
-    const res = await sb.from("animals").insert(row);
-    if (res.error) { await removePhoto(row.photo_path); throw res.error; }
-    say(T("{name} saved.", { name: f.name }));
-    await drawAnimals();
-  });
-};
-$("emailForm").onsubmit = e => {
-  e.preventDefault();
-  submit(e.target, async f => {
-    check(await sb.auth.updateUser({ email: f.email }, { emailRedirectTo: confirmedPage }));
-    say(T("Check both your old and new inbox and press the link in each."));
-  });
-};
+const onSubmit = (id, fn) => { $(id).onsubmit = e => { e.preventDefault(); submit(e.target, f => fn(f, e.target.elements)); }; };
+
+// passwords are read directly, so spaces in them are kept
+onSubmit("loginForm", async (f, inputs) => {
+  check(await sb.auth.signInWithPassword({ email: f.email, password: inputs.password.value }));
+  await showPanel();
+});
+$("forgot").onclick = () => act(async () => {
+  const input = $("loginForm").elements.email;
+  if (!input.value || !input.checkValidity()) return say(T("Type your email first."));
+  await sendConfirmLink(input.value.trim());
+});
+onSubmit("signupForm", async (f, inputs) => {
+  const { email, password, ...data } = f;
+  const res = check(await sb.auth.signUp({ email, password: inputs.password.value, options: { data, emailRedirectTo: confirmedPage } }));
+  if (!res.session) { show("login"); say(T("Check your email and press the confirmation link, then log in.")); return; }
+  await showPanel();
+});
+onSubmit("animalForm", async (f, inputs) => {
+  const row = { name: f.name, species: f.species, breed: f.breed, sex: f.sex, born: f.born || null,
+    colour: f.colour, chip: f.chip || null, notes: f.notes, show_phone: inputs.show_phone.checked };
+  const file = inputs.photo.files[0];
+  if (file) row.photo_path = await uploadPhoto(file, me.id);
+  const res = await sb.from("animals").insert(row);
+  if (res.error) { await removePhoto(row.photo_path); throw res.error; }
+  $("addBox").open = false;
+  await drawAnimals();
+  say(T("{name} saved.", { name: f.name }));
+});
+onSubmit("emailForm", async f => {
+  if (await needConfirm()) return;
+  check(await sb.auth.updateUser({ email: f.email }, { emailRedirectTo: confirmedPage }));
+  say(T("Check both your old and new inbox and press the link in each."));
+});
+onSubmit("passwordForm", async (f, inputs) => {
+  if (await needConfirm()) return;
+  check(await sb.auth.updateUser({ password: inputs.password.value }));
+  say(T("Password changed."));
+});
+$("unlock").onclick = () => act(() => sendConfirmLink(me.email));
+
+twoTap($("deleteAccount"), async () => {
+  if (await needConfirm()) return;
+  // pictures first: once the account is gone, nothing may touch them
+  const store = sb.storage.from("photos");
+  for (;;) {
+    const files = check(await store.list(me.id, { limit: 100 }));
+    if (!files.length) break;
+    const removed = check(await store.remove(files.map(x => me.id + "/" + x.name)));
+    if (!removed.length) break;
+  }
+  check(await sb.rpc("delete_account"));
+  clearInterval(timer);
+  await sb.auth.signOut({ scope: "local" });
+  $("topLang").append($("lang"));
+  show("login");
+  say(T("Your account and data are deleted."));
+});
+
 $("logout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
-for (const b of document.querySelectorAll("[data-go]")) b.onclick = () => show(b.dataset.go);
+for (const b of document.querySelectorAll("[data-go]")) b.onclick = () => { say(""); show(b.dataset.go); };
+for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => openTab(b.dataset.tab);
 
 async function start() {
   const m = location.hash.match(/^#t=([0-9a-f]{32})$/);
   if (m) { tagCode = m[1]; return showTag(tagCode); }
   const { data } = await sb.auth.getSession();
-  if (data.session) return showPanel();
-  show("login");
+  if (wantsConfirm) history.replaceState(null, "", here);
+  if (!data.session) return show("login");
+  if (wantsConfirm) tab = "settings";
+  await showPanel();
+  if (wantsConfirm) { $("security").open = true; await drawSecurity(); }
 }
 addEventListener("hashchange", () => { if (location.hash.startsWith("#t=")) location.reload(); });
 start()
-  .then(() => say(returned.get("error_description") || returned.get("message") || $("status").textContent))
+  // fixed text only: never print what a link puts in the address bar
+  .then(() => { if (returned.has("error") || returned.has("error_description")) say(T("The link did not work. Try again.")); })
   .catch(e => say(T("Something went wrong: ") + e.message));
