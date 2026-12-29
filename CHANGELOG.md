@@ -2,6 +2,19 @@
 
 All dates are 2026-12-29.
 
+## 0.8.0
+- The site logo now matches the ZoiD brand files and looks the same on every device
+
+## 0.7.0
+- New logo with a paw print dotting the i
+- Paw print browser tab icon
+
+## 0.6.2
+- Tapping the ZoiD logo goes to your profile, or to the login page if you are not logged in
+
+## 0.6.1
+- Fixed "Cannot coerce the result to a single JSON object" for accounts without a profile: the site now logs them out and explains
+
 ## 0.6.0
 - Repository layout: website in `docs/`, README, license and changelog outside it
 - Database reset script (kept outside the public repo)

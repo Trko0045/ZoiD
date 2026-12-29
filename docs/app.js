@@ -86,7 +86,13 @@ $("contactForm").onsubmit = async e => {
 
 // ---------- owner panel ----------
 async function showPanel() {
-  const me = check(await sb.from("profiles").select("*").single());
+  const me = check(await sb.from("profiles").select("*").maybeSingle());
+  if (!me) {
+    // a remembered login for a deleted account, or an account older than the database setup
+    await sb.auth.signOut({ scope: "local" });
+    show("login");
+    return say(T("This account has no profile. Please create it again."));
+  }
   $("hello").textContent = T("Hi, ") + me.full_name;
   $("mine").textContent = [me.email, me.phone, me.address, me.postcode + " " + me.city, me.country].join(" · ");
   show("panel");
