@@ -1,6 +1,7 @@
 // Translations. English text is the key, so a missing entry simply stays English.
 const TEXT = {
  "da": {
+  "We cannot send more emails right now. Please try again later.": "Vi kan ikke sende flere e-mails lige nu. Prøv igen senere.",
   "This account has no profile. Please create it again.": "Denne konto har ingen profil. Opret den venligst igen.",
   "Log in": "Log ind",
   "Email": "E-mail",
@@ -100,6 +101,7 @@ const TEXT = {
   "Too many requests, try again later": "For mange henvendelser, prøv igen senere"
  },
  "pl": {
+  "We cannot send more emails right now. Please try again later.": "Nie możemy teraz wysłać więcej e-maili. Spróbuj ponownie później.",
   "This account has no profile. Please create it again.": "To konto nie ma profilu. Utwórz je ponownie.",
   "Log in": "Zaloguj się",
   "Email": "E-mail",

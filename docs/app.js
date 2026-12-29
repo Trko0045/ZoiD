@@ -10,7 +10,9 @@ let map, markers, timer, tagCode = "";
 function el(tag, text, cls) { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; }
 function btn(text, fn, cls) { const b = el("button", text, cls); b.type = "button"; b.onclick = fn; return b; }
 function show(id) { for (const s of document.querySelectorAll("section")) s.hidden = s.id !== id; }
-function say(t) { $("status").textContent = t || ""; if (t) scrollTo(0, 0); }
+function say(t) {
+  if (/email rate limit/i.test(t || "")) t = T("We cannot send more emails right now. Please try again later.");
+  $("status").textContent = t || ""; if (t) scrollTo(0, 0); }
 function check({ data, error }) { if (error) throw error; return data; }
 function fields(form) { const o = {}; new FormData(form).forEach((v, k) => { if (typeof v === "string") o[k] = v.trim(); }); return o; }
 const photoUrl = path => sb.storage.from("photos").getPublicUrl(path).data.publicUrl;

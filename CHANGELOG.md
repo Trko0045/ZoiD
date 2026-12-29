@@ -2,6 +2,10 @@
 
 All dates are 2026-12-29.
 
+## 0.8.1
+- Phones now load the newest version of the site files instead of an old saved copy
+- Clearer message when the email sending limit is reached
+
 ## 0.8.0
 - The site logo now matches the ZoiD brand files and looks the same on every device
 
