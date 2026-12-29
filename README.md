@@ -11,4 +11,6 @@ Universal animal ID: a concept demo.
 
 This is a test version. Please use made-up personal details.
 
+Free plan: up to 2 animals. Major account changes are confirmed by email.
+
 © 2026. All rights reserved. See [LICENSE](LICENSE) and [CHANGELOG](CHANGELOG.md).
