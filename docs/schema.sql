@@ -1,4 +1,4 @@
--- ZIO database. Run once in the SQL editor of a NEW, empty Supabase project.
+-- ZoiD database. Run once in the SQL editor of a NEW, empty Supabase project.
 
 create table public.profiles (
   id uuid primary key references auth.users on delete cascade,
