@@ -2,6 +2,7 @@ const $ = id => document.getElementById(id);
 // read the address before supabase-js clears it (confirmation links return here)
 const returned = new URLSearchParams(location.hash.slice(1));
 const here = location.origin + location.pathname;
+const confirmedPage = new URL("confirmed.html", here).href;
 const sb = supabase.createClient(ZIO_CONFIG.url, ZIO_CONFIG.key);
 let map, markers, timer, tagCode = "";
 
@@ -211,7 +212,7 @@ $("signupForm").onsubmit = e => {
   e.preventDefault();
   submit(e.target, async () => {
     const { email, password, ...data } = fields(e.target);
-    const res = check(await sb.auth.signUp({ email, password: e.target.elements.password.value, options: { data, emailRedirectTo: here } }));
+    const res = check(await sb.auth.signUp({ email, password: e.target.elements.password.value, options: { data, emailRedirectTo: confirmedPage } }));
     if (!res.session) { e.target.reset(); show("login"); say(T("Check your email and press the confirmation link, then log in.")); return; }
     await showPanel();
   });
@@ -235,7 +236,7 @@ $("animalForm").onsubmit = e => {
 $("emailForm").onsubmit = e => {
   e.preventDefault();
   submit(e.target, async f => {
-    check(await sb.auth.updateUser({ email: f.email }, { emailRedirectTo: here }));
+    check(await sb.auth.updateUser({ email: f.email }, { emailRedirectTo: confirmedPage }));
     say(T("Check both your old and new inbox and press the link in each."));
   });
 };
