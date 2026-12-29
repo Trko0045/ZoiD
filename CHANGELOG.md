@@ -1,6 +1,64 @@
 # Changelog
 
-All dates are 2026-12-29.
+## 0.15.0 (2026-12-30)
+- New admin panel: customers' subscriptions, search and filters, record payments, answer problem reports
+- Tag programming page opens by itself when a new link is ready; a tag must be checked and confirmed
+- Replace a lost or broken tag: write the same link again, or make a new link (the old one stops on confirm)
+- Customers can report a problem from Settings and read the answer there
+- Activating a tag now asks "are you sure" and shows the tag number
+- Clean-up: shared code and one stylesheet; unused files, styles and translations removed
+- Database: one setup.sql for new and existing projects, plus COMMANDS.md
+- Database upgrade required
+- Delete docs/confirmed.html and docs/confirmed.js from the repo (no longer used)
+
+Versions below are dated 2026-12-29.
+
+## 0.14.1
+- Code check: small clean-ups, no change in how the app works
+- Corrected the text about locked animal details (tags are reactivated, not replaced)
+- Added set-paid.sql to record a payment by hand
+- Updated the removal script for all current database parts
+- Tag sticker: text moved clear of the edge
+- No database upgrade needed
+
+## 0.14.0
+- ZoiD tags with a subscription: scan a new tag to activate it for an animal
+- After a subscription ends: 1 month as normal, 2 months look-up only (missing animals still alert), then the tag expires
+- Shop admin in Settings: create and write tags, record payments by hand
+- Owners can no longer copy their own tag link
+- Tags written before this version keep working for 1 month, then end like any subscription
+- Database upgrade required
+
+## 0.13.0
+- New home page: news, how it works, animal care tips, roadmap and FAQ, in English, Danish and Polish
+- Animals play along as you scroll; the paw in the logo wiggles
+- The site address and the logo now open the home page, with Log in or My profile
+- Tag links and email links still open the app directly
+- No database changes
+
+## 0.12.2
+- Full project package: public repo, database files, brand kit and an updated setup guide
+- No changes to the app or database
+
+## 0.12.1
+- Added ROADMAP.md; subscriptions are postponed
+- No changes to the app or database
+
+## 0.12.0
+- Translated the last English texts in Danish and Polish: default country, language menu label, map buttons
+- An app left in the background no longer checks for requests; it checks again on return (saves data)
+- The pet button can be tried again if sending fails
+- Small code tidy-up
+- No database changes
+
+## 0.11.0
+- Finders can pet an animal; owners see the count
+- "Contact the owner" is now a button that opens the form
+- Every tag scan alerts the owner in the app
+- Cooldowns per device against spam
+- Scans are removed after 24 hours, messages and sightings after 30 days
+- Smaller pictures to save storage
+- Database upgrade required
 
 ## 0.10.0
 - Email links now return to the app itself (fixes "page not found")

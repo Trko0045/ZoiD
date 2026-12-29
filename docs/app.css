@@ -1,0 +1,48 @@
+:root{--bg:#f4f7f6;--card:#fff;--ink:#12302b;--mut:#5b716d;--acc:#0f7c6b;--line:#d5e2df}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1716;--card:#172422;--ink:#e6f1ef;--mut:#9db3af;--acc:#3cc0a8;--line:#2a3d3a}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:520px;padding:16px 16px 40px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+h1{margin:0;letter-spacing:.06em;color:var(--acc)}h2{margin:0 0 8px;font-size:1.15rem}h3{margin:4px 0;font-size:1.05rem}
+p{margin:6px 0}a{color:var(--acc)}.mut{color:var(--mut);font-size:.88rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
+input,select,textarea{width:100%;padding:11px;font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input[type=checkbox]{width:auto;margin-right:6px}
+button{padding:11px 14px;margin:10px 6px 0 0;font-size:1rem;border:0;border-radius:10px;background:var(--acc);color:var(--card);font-weight:600}
+button.alt{background:transparent;color:var(--acc);border:1px solid var(--line)}
+.missing{color:#c0392b;font-weight:700}
+img.pet{display:block;width:100%;max-height:280px;object-fit:cover;border-radius:10px;margin:8px 0}
+#map{height:300px;border-radius:10px;margin-top:8px;z-index:0}
+.logo{display:inline-block;color:var(--acc,#0f7c6b);text-decoration:none;font-weight:800;font-family:ui-rounded,"Nunito",system-ui,sans-serif;font-size:2.4rem;line-height:1.2}
+[hidden]{display:none!important}
+header{display:flex;justify-content:space-between;align-items:center}
+h4{margin:0 0 4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+summary{cursor:pointer;font-weight:700;min-height:28px}
+details.card>summary .thumb{width:52px;height:52px;border-radius:50%;margin:0;object-fit:cover;flex:none;display:grid;place-items:center;background:var(--bg)}
+details.card>summary:has(.thumb){display:flex;gap:12px;align-items:center}
+summary strong,summary .mut,summary .missing{display:block}
+.group{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+dl{margin:8px 0 0}dt{font-size:.8rem;color:var(--mut)}dd{margin:0 0 8px;overflow-wrap:anywhere}
+fieldset{border:0;margin:0;padding:0}fieldset:disabled{opacity:.45}
+button:disabled{opacity:.45}
+button.danger{background:transparent;color:#c0392b;border:1px solid #c0392b}
+#panel{padding-bottom:70px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:1000;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:4px 8px calc(4px + env(safe-area-inset-bottom))}
+nav button{flex:1;max-width:170px;margin:0;background:transparent;color:var(--mut);font-size:.85rem;padding:8px 4px}
+nav button span.icon{display:block;font-size:1.35rem}
+nav button[aria-current=true]{color:var(--acc)}
+#badge:not(:empty){background:#e8873a;color:#fff;border-radius:9px;padding:0 6px;margin-left:4px;font-size:.75rem}
+#status{padding:12px 14px;border-radius:12px;border:1px solid var(--acc);border-left-width:6px;background:var(--card);font-weight:600}
+#status.err{border-color:#c0392b}
+.center{text-align:center}.big{font-size:2.6rem;margin:0}
+.wide{width:100%;margin-top:14px}.pet-button{width:100%;background:#e8873a;color:#fff;font-size:1.1rem}
+.pets{font-size:.88rem}
+a.button{display:block;text-align:center;text-decoration:none;padding:11px 14px;border-radius:10px;background:var(--acc);color:var(--card);font-weight:600}
+a.button.wide{margin:14px 0}
+.warning{border:2px solid #e8873a;border-radius:12px;padding:12px;margin-top:12px}
+.reply{border-left:3px solid var(--acc);padding-left:10px}
+.badge{display:inline-block;padding:2px 9px;border-radius:9px;border:1px solid var(--line);font-size:.8rem}
+.badge.good{background:var(--acc);color:var(--card);border-color:var(--acc)}
+.badge.warn{background:#e8873a;color:#fff;border-color:#e8873a}
+.tabs button[aria-current=true]{background:var(--acc);color:var(--card)}
+.link{font-size:.8rem;overflow-wrap:anywhere}

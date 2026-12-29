@@ -1,0 +1,20 @@
+# Roadmap / To do
+
+## Later (not being built now)
+- Automatic card and MobilePay payment (payments are recorded by hand for now)
+- Monthly subscription price (15 to 25 kr) to be decided. Yearly is 120 kr, a tag 50 kr.
+- Veterinarian database for verified clinics
+
+## Ideas to decide on
+- Daily maximum for pets per animal
+- Push or email alerts when a tag is scanned
+- Email the customer when a problem report is answered
+- A log of what admins changed
+
+## Before real users
+- Terms of sale and cancellation, and business registration for taking payments
+- Privacy policy (include that admins see customer names, contact details and reports)
+- Native speakers check the Danish and Polish texts
+- Check that the name "ZoiD" is free to use ("Zoids" is a toy trademark)
+- Add the owner's name to LICENSE
+- Test on real phones with real NFC tags

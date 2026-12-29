@@ -1,0 +1,91 @@
+"use strict";
+// Shared by the app (index.html) and the admin panel (admin.html)
+
+// refuse to run inside someone else's frame (clickjacking)
+if (window.top !== window.self) { document.documentElement.replaceChildren(); throw new Error("framed"); }
+
+const $ = id => document.getElementById(id);
+const appUrl = new URL("./", location.href).href;   // the address NFC tags point to
+const sb = supabase.createClient(ZIO_CONFIG.url, ZIO_CONFIG.key);
+
+// All user text goes through textContent, never HTML
+function el(tag, text, cls) { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; }
+function btn(text, fn, cls) { const b = el("button", text, cls); b.type = "button"; b.onclick = fn; return b; }
+function show(id) { for (const s of document.querySelectorAll("body > section")) s.hidden = s.id !== id; }
+// The message box at the top of the page
+function say(text, kind = "ok") {
+  const box = $("status");
+  box.textContent = text || "";
+  box.className = kind;
+  box.hidden = !text;
+  if (text) scrollTo(0, 0);
+}
+// Server errors are in English: show our own translated text instead
+const ERRORS = {
+  invalid_credentials: "Wrong email or password.",
+  email_not_confirmed: "Your email is not confirmed yet. Open the email we sent you and press the link.",
+  over_email_send_rate_limit: "Please wait a minute before asking for another email.",
+  over_request_rate_limit: "Too many attempts. Wait a few minutes and try again.",
+  user_already_exists: "This email already has an account. Log in or use Forgot password.",
+  weak_password: "Choose a stronger password with at least 8 characters.",
+  same_password: "The new password must be different from the old one.",
+  email_exists: "This email is already used by another account.",
+  email_address_invalid: "This email address is not valid.",
+  23505: "This chip number is already registered.",
+  23514: "One of the fields is not valid. Check it and try again."
+};
+function errorText(e) {
+  const m = e.message || "";
+  if (/ANIMAL_LIMIT/.test(m)) return T("Free accounts can have 1 animal without a tag subscription.");
+  if (/CONFIRM_EMAIL_FIRST/.test(m)) return T("Confirm by email first.");
+  if (/sending .*email/i.test(m)) return T("We could not send the email. Please try again later.");
+  if (/TAG_TAKEN/.test(m)) return T("This tag has already been activated.");
+  if (/TAG_NOT_ACTIVE/.test(m)) return T("This tag is not active.");
+  if (/ISSUE_LIMIT/.test(m)) return T("You already have 3 open reports.");
+  if (/NOT_ADMIN|BAD_VALUE|NOT_YOUR_ANIMAL/.test(m)) return T("That is not allowed.");
+  if (/WAIT/.test(m)) return T("Please wait a couple of minutes before sending again.");
+  if (/Too many requests/.test(m)) return T("Too many requests, try again later");
+  console.error(e);
+  return T(ERRORS[e.code] || "Something went wrong. Please try again.");
+}
+const fail = e => say(errorText(e), "err");
+function check({ data, error }) { if (error) throw error; return data; }
+const day = d => new Date(d).toLocaleDateString(LANG);
+// ---------- email confirmation for major actions ----------
+// The database checks this too. The check here only decides which buttons to offer.
+async function confirmedMinutes() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return 0;
+  const part = data.session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  const amr = JSON.parse(atob(part)).amr || [];
+  const last = Math.max(0, ...amr.filter(e => e.method === "otp" || e.method === "magiclink").map(e => e.timestamp));
+  return Math.max(0, Math.ceil((last + 600 - Date.now() / 1000) / 60));
+}
+
+// target: which page to come back to ("1" = settings, "admin" = admin panel)
+async function sendConfirmLink(email, target = "1") {
+  check(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: appUrl + "?confirm=" + target } }));
+  say(T("Check your email and press the link on this phone, in this browser."));
+}
+
+// Runs an action and shows its error, if any
+async function act(fn) {
+  try { await fn(); } catch (e) { fail(e); }
+}
+
+// Two taps for anything that can't be undone
+function twoTap(button, fn, again = "Tap again to delete for good") {
+  const first = button.textContent;
+  let armed = false;
+  button.onclick = () => act(async () => {
+    if (!armed) {
+      armed = true; button.textContent = T(again);
+      setTimeout(() => { armed = false; button.textContent = first; }, 5000);
+      return;
+    }
+    armed = false; button.textContent = first;
+    await fn();
+  });
+  return button;
+}
+

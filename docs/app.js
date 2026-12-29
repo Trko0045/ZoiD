@@ -1,16 +1,18 @@
 "use strict";
-// refuse to run inside someone else's frame (clickjacking)
-if (window.top !== window.self) { document.documentElement.replaceChildren(); throw new Error("framed"); }
-const $ = id => document.getElementById(id);
-// read the address before supabase-js clears it (confirmation links return here)
+// The customer app and the page a finder sees
+// The bare site address shows the home page. Tag links, email links and #app open the app.
+if (!location.hash && !location.search) location.replace("home.html");
+// read the address before supabase-js clears it (email links return here)
 const returned = new URLSearchParams(location.hash.slice(1));
+const query = new URLSearchParams(location.search);
+const wantsSignup = location.hash === "#signup";
 const here = location.origin + location.pathname;
-const confirmedPage = here + "?confirmed=1";   // email links come back to the app itself
-const sb = supabase.createClient(ZIO_CONFIG.url, ZIO_CONFIG.key);
+const confirmedPage = appUrl + "?confirmed=1";   // email links come back to the app itself
 const FREE_LIMIT = 1;   // the database enforces this; here it is only for the text on screen
 const POLL_MS = 20000;  // how often an open app looks for new requests
-const query = new URLSearchParams(location.search);
-const wantsConfirm = query.has("confirm");
+const PENDING = "zoidActivate";   // code of a scanned tag that is waiting to be activated
+const confirmTarget = query.get("confirm");
+const wantsConfirm = !!confirmTarget;
 const justConfirmed = query.has("confirmed");
 // Remembered, so that closing the page doesn't skip the new-password step
 const RESET = "zoidMustReset";
@@ -19,45 +21,23 @@ let map, markers, timer, tagCode = "", me = null, tab = "animals";
 const openRows = new Set();
 let seen = null;   // ids of requests already shown
 
-// All user text goes through textContent, never HTML
-function el(tag, text, cls) { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; }
-function btn(text, fn, cls) { const b = el("button", text, cls); b.type = "button"; b.onclick = fn; return b; }
-function show(id) { for (const s of document.querySelectorAll("section")) s.hidden = s.id !== id; }
-// The message box at the top of the page
-function say(text, kind = "ok") {
-  const box = $("status");
-  box.textContent = text || "";
-  box.className = kind;
-  box.hidden = !text;
-  if (text) scrollTo(0, 0);
+// same calendar rule as the database: 31 January + 1 month is the last day of February
+function addMonths(date, n) {
+  const d = new Date(date), day = d.getDate();
+  d.setDate(1); d.setMonth(d.getMonth() + n);
+  d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return d;
 }
-// Server errors are in English: show our own translated text instead
-const ERRORS = {
-  invalid_credentials: "Wrong email or password.",
-  email_not_confirmed: "Your email is not confirmed yet. Open the email we sent you and press the link.",
-  over_email_send_rate_limit: "Please wait a minute before asking for another email.",
-  over_request_rate_limit: "Too many attempts. Wait a few minutes and try again.",
-  user_already_exists: "This email already has an account. Log in or use Forgot password.",
-  weak_password: "Choose a stronger password with at least 8 characters.",
-  same_password: "The new password must be different from the old one.",
-  email_exists: "This email is already used by another account.",
-  email_address_invalid: "This email address is not valid.",
-  23505: "This chip number is already registered.",
-  23514: "One of the fields is not valid. Check it and try again."
-};
-function errorText(e) {
-  const m = e.message || "";
-  if (/ANIMAL_LIMIT/.test(m)) return T("The free plan allows 1 animal.");
-  if (/CONFIRM_EMAIL_FIRST/.test(m)) return T("Confirm by email first.");
-  if (/sending .*email/i.test(m)) return T("We could not send the email. Please try again later.");
-  if (/WAIT/.test(m)) return T("Please wait a couple of minutes before sending again.");
-  if (/Too many requests/.test(m)) return T("Too many requests, try again later");
-  console.error(e);
-  return T(ERRORS[e.code] || "Something went wrong. Please try again.");
+function subscriptionText(a, tag) {
+  if (!tag) return T("No tag yet. Buy a ZoiD tag and hold your phone to it to activate it.");
+  const values = { n: tag.serial };
+  if (!a.paid_until) return T("Tag #{n}: waiting for payment.", values);
+  const now = new Date(), paid = new Date(a.paid_until), normal = addMonths(paid, 1), end = addMonths(paid, 3);
+  if (now < paid) return T("Tag #{n}: subscription paid until {date}.", { ...values, date: day(paid) });
+  if (now < normal) return T("Tag #{n}: subscription ended. The tag works as normal until {date}.", { ...values, date: day(normal) });
+  if (now < end) return T("Tag #{n}: look-up only until {date}. Renew to get pets and alerts back.", { ...values, date: day(end) });
+  return T("Tag #{n}: expired. Renew to use it again.", values);
 }
-const fail = e => say(errorText(e), "err");
-function check({ data, error }) { if (error) throw error; return data; }
-function fields(form) { const o = {}; new FormData(form).forEach((v, k) => { if (typeof v === "string") o[k] = v.trim(); }); return o; }
 const photoUrl = path => sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
 function photo(a) { const i = el("img", "", "pet"); i.src = photoUrl(a.photo_path); i.alt = T("Picture of ") + a.name; return i; }
 const describe = a => [T(a.species), a.breed, T(a.sex), a.colour].filter(Boolean).join(", ");
@@ -88,8 +68,14 @@ async function showTag(code) {
   clearInterval(timer);
   show("");
   say(T("Loading..."));
+  const status = check(await sb.rpc("tag_status", { p_code: code }));
+  if (status === "unclaimed") return startActivation(code);
+  if (status === "waiting") return say(T("This tag is not active yet."), "err");
+  if (status === "expired") return say(T("This tag has expired. If it is yours, renew the subscription to use it again."), "err");
   const a = check(await sb.rpc("get_tag", { p_code: code }))[0];
   if (!a) return say(T("This tag is not registered."), "err");
+  // after a subscription ends: look-up only, unless the animal is missing
+  const lookupOnly = status === "lookup";
   say("");
   const box = $("profile");
   box.replaceChildren();
@@ -105,8 +91,10 @@ async function showTag(code) {
   const form = $("contactForm");
   form.hidden = true;
   $("sent").textContent = "";
-  $("openContact").hidden = false;
+  $("openContact").hidden = lookupOnly && !a.missing;
   $("openContact").onclick = () => { form.hidden = false; $("openContact").hidden = true; form.scrollIntoView(); };
+
+  if (lookupOnly && !a.missing) return box.append(el("p", T("This tag can only look up the animal."), "mut"));
 
   if (!a.missing) {
     const count = el("p", "", "mut");
@@ -133,6 +121,59 @@ async function showTag(code) {
   info.textContent = T("The owner has been alerted with your location.");
 }
 
+// ---------- a new tag: log in, pick the animal, activate ----------
+async function startActivation(code) {
+  localStorage.setItem(PENDING, code);
+  say("");
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return show("activate");
+  history.replaceState(null, "", here + "#app");
+  await showPanel();
+}
+
+async function drawPending(list) {
+  const code = localStorage.getItem(PENDING), box = $("pending");
+  if (!code || check(await sb.rpc("tag_status", { p_code: code })) !== "unclaimed") {
+    localStorage.removeItem(PENDING);
+    box.hidden = true;
+    return;
+  }
+  const pick = $("pendingAnimal"), chosen = pick.value;
+  pick.replaceChildren(...list.map(a => { const o = el("option", a.name); o.value = a.id; return o; }));
+  if (list.some(a => a.id === chosen)) pick.value = chosen;
+  $("pendingChoose").hidden = !list.length;
+  $("pendingAdd").hidden = !!list.length;
+  box.hidden = false;
+}
+
+function closeConfirm() {
+  $("confirmActivate").hidden = true;
+  $("activateButton").hidden = false;
+}
+$("activateButton").onclick = () => act(async () => {
+  const id = $("pendingAnimal").value, name = $("pendingAnimal").selectedOptions[0].textContent;
+  const number = check(await sb.rpc("tag_number", { p_code: localStorage.getItem(PENDING) }));
+  const replaces = check(await sb.from("tags").select("serial").eq("animal_id", id)).length;
+  $("confirmText").textContent = T("Connect tag #{n} to {name}?", { n: number, name })
+    + (replaces ? " " + T("The current tag of {name} stops working.", { name }) : "");
+  $("confirmActivate").hidden = false;
+  $("activateButton").hidden = true;
+});
+$("pendingAnimal").onchange = closeConfirm;
+$("confirmNo").onclick = closeConfirm;
+$("confirmYes").onclick = () => act(async () => {
+  $("confirmYes").disabled = true;
+  try {
+    check(await sb.rpc("activate_tag", { p_code: localStorage.getItem(PENDING), p_animal: $("pendingAnimal").value }));
+    localStorage.removeItem(PENDING);
+    history.replaceState(null, "", here + "#app");
+    closeConfirm();
+    await drawAnimals();
+    say(T("Tag activated. Test it by holding your phone to it."));
+  } finally { $("confirmYes").disabled = false; }
+});
+$("pendingSkip").onclick = () => { localStorage.removeItem(PENDING); closeConfirm(); $("pending").hidden = true; };
+
 $("contactForm").onsubmit = async e => {
   e.preventDefault();
   const form = e.target, button = form.querySelector("button"), f = fields(form);
@@ -144,22 +185,6 @@ $("contactForm").onsubmit = async e => {
   } catch (err) { $("sent").textContent = T("Not sent: ") + errorText(err); }
   button.disabled = false;
 };
-
-// ---------- email confirmation for major actions ----------
-// The database checks this too. The check here only decides which buttons to offer.
-async function confirmedMinutes() {
-  const { data } = await sb.auth.getSession();
-  if (!data.session) return 0;
-  const part = data.session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-  const amr = JSON.parse(atob(part)).amr || [];
-  const last = Math.max(0, ...amr.filter(e => e.method === "otp" || e.method === "magiclink").map(e => e.timestamp));
-  return Math.max(0, Math.ceil((last + 600 - Date.now() / 1000) / 60));
-}
-
-async function sendConfirmLink(email) {
-  check(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: here + "?confirm=1" } }));
-  say(T("Check your email and press the link on this phone, in this browser."));
-}
 
 // "Check your email" screen, so it can't be missed
 function showMail(email, text) {
@@ -185,34 +210,13 @@ async function drawSecurity() {
   $("deleteAccount").disabled = !min;
 }
 
-// Runs an action and shows its error, if any
-async function act(fn) {
-  try { await fn(); } catch (e) { fail(e); }
-}
-
-// Two taps for anything that can't be undone
-function twoTap(button, fn) {
-  const first = button.textContent;
-  let armed = false;
-  button.onclick = () => act(async () => {
-    if (!armed) {
-      armed = true; button.textContent = T("Tap again to delete for good");
-      setTimeout(() => { armed = false; button.textContent = first; }, 5000);
-      return;
-    }
-    armed = false; button.textContent = first;
-    await fn();
-  });
-  return button;
-}
-
 // ---------- the app ----------
 function openTab(name) {
   tab = name;
   say("");
   for (const v of document.querySelectorAll("[data-view]")) v.hidden = v.dataset.view !== name;
   for (const b of document.querySelectorAll("[data-tab]")) b.setAttribute("aria-current", String(b.dataset.tab === name));
-  if (name === "settings") act(drawSecurity);
+  if (name === "settings") { act(drawSecurity); act(drawIssues); }
   if (name === "requests") act(() => drawRequests(true));
   scrollTo(0, 0);
 }
@@ -233,7 +237,7 @@ async function showPanel() {
   $("langSlot").append($("lang"));
   show("panel");
   openTab(tab);
-  await Promise.all([drawAnimals(), drawRequests(false)]);
+  await Promise.all([drawAnimals(), drawRequests(false), drawIssues(), drawAdminLink()]);
   clearInterval(timer);
   timer = setInterval(refresh, POLL_MS);
 }
@@ -247,14 +251,17 @@ function refresh() {
 
 async function drawAnimals() {
   const list = check(await sb.from("animals").select("*").order("created_at"));
-  $("animals").replaceChildren(...list.map(animalCard));
+  const tags = check(await sb.from("tags").select("serial, animal_id"));
+  $("animals").replaceChildren(...list.map(a => animalCard(a, tags.find(t => t.animal_id === a.id))));
   if (!list.length) $("animals").append(el("p", T("No animals yet."), "mut"));
-  const free = me.plan !== "paid", full = free && list.length >= FREE_LIMIT;
-  const count = free ? T("Free plan: {n} of {max} animal", { n: list.length, max: FREE_LIMIT }) : T("Paid plan");
+  const unpaid = list.filter(a => !a.paid_until || new Date(a.paid_until) < new Date()).length;
+  const full = me.plan !== "paid" && unpaid >= FREE_LIMIT;
+  const count = T("Animals: {n}", { n: list.length });
   $("count").textContent = count;
   $("planText").textContent = count;
   $("addBox").hidden = full;
   $("full").hidden = !full;
+  await drawPending(list);
 }
 
 const labelled = (text, input) => { const l = el("label", T(text)); l.append(input); return l; };
@@ -264,7 +271,7 @@ function group(title, ...children) {
   return g;
 }
 
-function animalCard(a) {
+function animalCard(a, tag) {
   const card = el("details", "", "card");
   card.open = openRows.has(a.id);
   card.ontoggle = () => card.open ? openRows.add(a.id) : openRows.delete(a.id);
@@ -292,9 +299,6 @@ function animalCard(a) {
     say(T("{name} updated.", { name: a.name }));
   };
 
-  const link = here + "#t=" + a.tag_code;
-  const box = el("input"); box.value = link; box.readOnly = true;
-
   const del = twoTap(btn(T("Delete animal"), null, "danger"), async () => {
     if (await needConfirm()) return;
     const gone = check(await sb.from("animals").delete().eq("id", a.id).select("id"));
@@ -314,11 +318,8 @@ function animalCard(a) {
       }))),
     group("Missing", labelled("Missing message", msg),
       btn(T(a.missing ? "Mark as found" : "Report missing"), () => act(() => update({ missing: !a.missing, missing_message: msg.value.trim() })))),
-    group("NFC tag", labelled("NFC tag link", box),
-      btn(T("Copy tag link"), async () => {
-        try { await navigator.clipboard.writeText(link); say(T("Link copied.")); }
-        catch { box.select(); say(T("Copy the link from the box.")); }
-      }, "alt")),
+    group("NFC tag", el("p", subscriptionText(a, tag)),
+      el("p", T("Tag 50 kr. Subscription 120 kr a year; a monthly price is coming."), "mut")),
     group("Remove", el("p", T("Needs email confirmation."), "mut"), del));
   return card;
 }
@@ -373,7 +374,28 @@ async function drawRequests(fit) {
   }
 }
 
+// ---------- problem reports ----------
+async function drawIssues() {
+  const list = check(await sb.from("issues").select("*").order("created_at", { ascending: false }).limit(20));
+  $("issues").replaceChildren(...list.map(i => {
+    const row = el("div", "", "group");
+    row.append(el("p", new Date(i.created_at).toLocaleDateString(LANG) + " · " + T(i.status === "open" ? "Open" : "Solved"), "mut"),
+      el("p", i.message));
+    if (i.reply) row.append(el("p", T("Answer from ZoiD: ") + i.reply, "reply"));
+    row.append(btn(T("Delete"), () => act(async () => {
+      check(await sb.from("issues").delete().eq("id", i.id));
+      await drawIssues();
+    }), "alt"));
+    return row;
+  }));
+}
+
+async function drawAdminLink() {
+  $("adminLink").hidden = !check(await sb.rpc("is_admin"));
+}
+
 // ---------- forms ----------
+function fields(form) { const o = {}; new FormData(form).forEach((v, k) => { if (typeof v === "string") o[k] = v.trim(); }); return o; }
 async function submit(form, fn) {
   const button = form.querySelector("button");
   button.disabled = true; say("");
@@ -392,11 +414,12 @@ $("forgot").onclick = () => act(async () => {
   const input = $("loginForm").elements.email;
   if (!input.value || !input.checkValidity()) return say(T("Type your email first."), "err");
   const email = input.value.trim();
-  check(await sb.auth.resetPasswordForEmail(email, { redirectTo: here + "?reset=1" }));
+  check(await sb.auth.resetPasswordForEmail(email, { redirectTo: appUrl + "?reset=1" }));
   showMail(email, "If this email has an account, we sent a link to choose a new password.");
 });
 onSubmit("signupForm", async (f, inputs) => {
-  const { email, password, ...data } = f;
+  const data = { ...f }, { email } = f;   // the rest becomes the profile
+  delete data.email; delete data.password;
   const res = check(await sb.auth.signUp({ email, password: inputs.password.value, options: { data, emailRedirectTo: confirmedPage } }));
   if (!res.session) return showMail(email, "We sent you a confirmation link. Press it to finish creating your account.");
   await showPanel();
@@ -411,6 +434,11 @@ onSubmit("animalForm", async (f, inputs) => {
   $("addBox").open = false;
   await drawAnimals();
   say(T("{name} saved.", { name: f.name }));
+});
+onSubmit("issueForm", async f => {
+  check(await sb.from("issues").insert({ message: f.message }));
+  await drawIssues();
+  say(T("Report sent. You will see the answer here."));
 });
 onSubmit("resetForm", async (f, inputs) => {
   if (inputs.password.value !== inputs.again.value) return say(T("The two passwords are not the same."), "err");
@@ -461,7 +489,7 @@ async function start() {
   const m = location.hash.match(/^#t=([0-9a-f]{32})$/);
   if (m) { tagCode = m[1]; return showTag(tagCode); }
   const { data } = await sb.auth.getSession();
-  if (location.search) history.replaceState(null, "", here);
+  if (location.hash !== "#app") history.replaceState(null, "", here + "#app");   // a reload stays in the app
   if (returned.has("error") || returned.has("error_description")) {
     localStorage.removeItem(RESET);
     say(T("The link has expired or was already used. Try logging in, or ask for a new link."), "err");
@@ -471,9 +499,10 @@ async function start() {
   if (!data.session) {
     localStorage.removeItem(RESET);
     if (justConfirmed && $("status").hidden) say(T("Email confirmed. You can now log in."));
-    return show("login");
+    return show(wantsSignup ? "signup" : "login");
   }
   if (localStorage.getItem(RESET)) return show("reset");
+  if (confirmTarget === "admin") return location.replace("admin.html");
   if (wantsConfirm) tab = "settings";
   await showPanel();
   if (wantsConfirm) { $("security").open = true; await drawSecurity(); }
@@ -481,4 +510,5 @@ async function start() {
 }
 document.addEventListener("visibilitychange", refresh);   // catch up on return
 addEventListener("hashchange", () => { if (location.hash.startsWith("#t=")) location.reload(); });
-start().catch(fail);
+// wait until every script, admin.js included, has loaded
+addEventListener("DOMContentLoaded", () => start().catch(fail));

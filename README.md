@@ -4,13 +4,22 @@ Universal animal ID: a concept demo.
 
 - Tap an animal's NFC tag to open its profile
 - Owner accounts with verified email
+- ZoiD tags that the buyer activates for their animal
 - Report an animal missing and see where its tag was scanned
+- Problem reports from customers, answered in an admin panel
+- Admin panel for subscriptions and tag programming
 - English, Danish and Polish
 
 **Live demo:** https://trko0045.github.io/ZoiD/
 
 This is a test version. Please use made-up personal details.
 
-Free plan: 1 animal. Major account changes are confirmed by email.
+Accounts are free with 1 animal. ZoiD tags are 50 kr with a subscription (120 kr a year), switched on by hand for now.
+After a subscription ends a tag works as normal for 1 month, is look-up only for 2 more, then expires.
+Major account changes are confirmed by email.
 
 © 2026. All rights reserved. See [LICENSE](LICENSE) and [CHANGELOG](CHANGELOG.md).
+
+Planned work: see [ROADMAP.md](ROADMAP.md).
+
+Home page news: edit the NEWS list in [docs/home-text.js](docs/home-text.js).
