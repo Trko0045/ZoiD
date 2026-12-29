@@ -2,6 +2,14 @@
 
 All dates are 2026-12-29.
 
+## 0.10.0
+- Email links now return to the app itself (fixes "page not found")
+- Forgot password asks for a new password before anything else
+- Clear "Check your email" screen and message boxes
+- Error messages translated to Danish and Polish
+- Free plan is now 1 animal (database upgrade required)
+- Email texts in English, Danish and Polish
+
 ## 0.9.0
 - App-style layout with Animals, Requests and Settings tabs
 - Delete your own account and data, after confirming by email

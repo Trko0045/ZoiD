@@ -5,10 +5,15 @@ const $ = id => document.getElementById(id);
 // read the address before supabase-js clears it (confirmation links return here)
 const returned = new URLSearchParams(location.hash.slice(1));
 const here = location.origin + location.pathname;
-const confirmedPage = new URL("confirmed.html", here).href;
+const confirmedPage = here + "?confirmed=1";   // email links come back to the app itself
 const sb = supabase.createClient(ZIO_CONFIG.url, ZIO_CONFIG.key);
-const FREE_LIMIT = 2;   // the database enforces this; here it is only for the text on screen
-const wantsConfirm = new URLSearchParams(location.search).has("confirm");
+const FREE_LIMIT = 1;   // the database enforces this; here it is only for the text on screen
+const query = new URLSearchParams(location.search);
+const wantsConfirm = query.has("confirm");
+const justConfirmed = query.has("confirmed");
+// Remembered, so that closing the page doesn't skip the new-password step
+const RESET = "zoidMustReset";
+if (query.has("reset") || returned.get("type") === "recovery") localStorage.setItem(RESET, "1");
 let map, markers, timer, tagCode = "", me = null, tab = "animals";
 const openRows = new Set();
 
@@ -16,12 +21,38 @@ const openRows = new Set();
 function el(tag, text, cls) { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; }
 function btn(text, fn, cls) { const b = el("button", text, cls); b.type = "button"; b.onclick = fn; return b; }
 function show(id) { for (const s of document.querySelectorAll("section")) s.hidden = s.id !== id; }
-function say(t) {
-  if (/email rate limit/i.test(t || "")) t = T("We cannot send more emails right now. Please try again later.");
-  else if (/ANIMAL_LIMIT/.test(t || "")) t = T("The free plan allows 2 animals.");
-  else if (/CONFIRM_EMAIL_FIRST/.test(t || "")) t = T("Confirm by email first.");
-  $("status").textContent = t || ""; if (t) scrollTo(0, 0);
+// The message box at the top of the page
+function say(text, kind = "ok") {
+  const box = $("status");
+  box.textContent = text || "";
+  box.className = kind;
+  box.hidden = !text;
+  if (text) scrollTo(0, 0);
 }
+// Server errors are in English: show our own translated text instead
+const ERRORS = {
+  invalid_credentials: "Wrong email or password.",
+  email_not_confirmed: "Your email is not confirmed yet. Open the email we sent you and press the link.",
+  over_email_send_rate_limit: "Please wait a minute before asking for another email.",
+  over_request_rate_limit: "Too many attempts. Wait a few minutes and try again.",
+  user_already_exists: "This email already has an account. Log in or use Forgot password.",
+  weak_password: "Choose a stronger password with at least 8 characters.",
+  same_password: "The new password must be different from the old one.",
+  email_exists: "This email is already used by another account.",
+  email_address_invalid: "This email address is not valid.",
+  23505: "This chip number is already registered.",
+  23514: "One of the fields is not valid. Check it and try again."
+};
+function errorText(e) {
+  const m = e.message || "";
+  if (/ANIMAL_LIMIT/.test(m)) return T("The free plan allows 1 animal.");
+  if (/CONFIRM_EMAIL_FIRST/.test(m)) return T("Confirm by email first.");
+  if (/sending .*email/i.test(m)) return T("We could not send the email. Please try again later.");
+  if (/Too many requests/.test(m)) return T("Too many requests, try again later");
+  console.error(e);
+  return T(ERRORS[e.code] || "Something went wrong. Please try again.");
+}
+const fail = e => say(errorText(e), "err");
 function check({ data, error }) { if (error) throw error; return data; }
 function fields(form) { const o = {}; new FormData(form).forEach((v, k) => { if (typeof v === "string") o[k] = v.trim(); }); return o; }
 const photoUrl = path => sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
@@ -54,7 +85,7 @@ async function showTag(code) {
   show("");
   say(T("Loading..."));
   const a = check(await sb.rpc("get_tag", { p_code: code }))[0];
-  if (!a) return say(T("This tag is not registered."));
+  if (!a) return say(T("This tag is not registered."), "err");
   say("");
   const box = $("profile");
   box.replaceChildren();
@@ -91,7 +122,7 @@ $("contactForm").onsubmit = async e => {
     const where = form.elements.loc.checked ? await location_() : {};
     check(await sb.rpc("send_request", { p_code: tagCode, p_auto: false, p_message: f.message, p_contact: f.contact || null, ...where }));
     $("sent").textContent = T("Sent to the owner.") + (form.elements.loc.checked && where.p_lat == null ? T(" Your location could not be read.") : "");
-  } catch (err) { $("sent").textContent = T("Not sent: ") + T(err.message); }
+  } catch (err) { $("sent").textContent = T("Not sent: ") + errorText(err); }
   button.disabled = false;
 };
 
@@ -111,11 +142,19 @@ async function sendConfirmLink(email) {
   say(T("Check your email and press the link on this phone, in this browser."));
 }
 
+// "Check your email" screen, so it can't be missed
+function showMail(email, text) {
+  say("");
+  $("mailText").textContent = T(text);
+  $("mailTo").textContent = email;
+  show("checkmail");
+}
+
 async function needConfirm() {
   if (await confirmedMinutes()) return false;
   openTab("settings");
   $("security").open = true;
-  say(T("Confirm by email first."));
+  say(T("Confirm by email first."), "err");
   return true;
 }
 
@@ -129,7 +168,7 @@ async function drawSecurity() {
 
 // Runs an action and shows its error, if any
 async function act(fn) {
-  try { await fn(); } catch (e) { say(T(e.message)); }
+  try { await fn(); } catch (e) { fail(e); }
 }
 
 // Two taps for anything that can't be undone
@@ -165,7 +204,7 @@ async function showPanel() {
     // a remembered login for a deleted account, or an account older than the database setup
     await sb.auth.signOut({ scope: "local" });
     show("login");
-    return say(T("This account has no profile. Please create it again."));
+    return say(T("This account has no profile. Please create it again."), "err");
   }
   $("hello").textContent = T("Hi, ") + me.full_name;
   const lines = [["Full name", me.full_name], ["Email", me.email], ["Phone", me.phone],
@@ -303,8 +342,8 @@ async function drawRequests(fit) {
 async function submit(form, fn) {
   const button = form.querySelector("button");
   button.disabled = true; say("");
-  try { await fn(fields(form)); form.reset(); }
-  catch (e) { say(T(e.message)); }
+  try { await fn(fields(form)); if ($("status").className !== "err") form.reset(); }
+  catch (e) { fail(e); }
   button.disabled = false;
 }
 const onSubmit = (id, fn) => { $(id).onsubmit = e => { e.preventDefault(); submit(e.target, f => fn(f, e.target.elements)); }; };
@@ -316,13 +355,15 @@ onSubmit("loginForm", async (f, inputs) => {
 });
 $("forgot").onclick = () => act(async () => {
   const input = $("loginForm").elements.email;
-  if (!input.value || !input.checkValidity()) return say(T("Type your email first."));
-  await sendConfirmLink(input.value.trim());
+  if (!input.value || !input.checkValidity()) return say(T("Type your email first."), "err");
+  const email = input.value.trim();
+  check(await sb.auth.resetPasswordForEmail(email, { redirectTo: here + "?reset=1" }));
+  showMail(email, "If this email has an account, we sent a link to choose a new password.");
 });
 onSubmit("signupForm", async (f, inputs) => {
   const { email, password, ...data } = f;
   const res = check(await sb.auth.signUp({ email, password: inputs.password.value, options: { data, emailRedirectTo: confirmedPage } }));
-  if (!res.session) { show("login"); say(T("Check your email and press the confirmation link, then log in.")); return; }
+  if (!res.session) return showMail(email, "We sent you a confirmation link. Press it to finish creating your account.");
   await showPanel();
 });
 onSubmit("animalForm", async (f, inputs) => {
@@ -335,6 +376,14 @@ onSubmit("animalForm", async (f, inputs) => {
   $("addBox").open = false;
   await drawAnimals();
   say(T("{name} saved.", { name: f.name }));
+});
+onSubmit("resetForm", async (f, inputs) => {
+  if (inputs.password.value !== inputs.again.value) return say(T("The two passwords are not the same."), "err");
+  check(await sb.auth.updateUser({ password: inputs.password.value }));
+  localStorage.removeItem(RESET);
+  await sb.auth.signOut({ scope: "others" });   // log out every other device
+  await showPanel();
+  say(T("Your password is changed."));
 });
 onSubmit("emailForm", async f => {
   if (await needConfirm()) return;
@@ -366,7 +415,9 @@ twoTap($("deleteAccount"), async () => {
   say(T("Your account and data are deleted."));
 });
 
-$("logout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+async function logOut() { localStorage.removeItem(RESET); await sb.auth.signOut(); location.replace(here); }
+$("logout").onclick = logOut;
+$("cancelReset").onclick = logOut;
 for (const b of document.querySelectorAll("[data-go]")) b.onclick = () => { say(""); show(b.dataset.go); };
 for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => openTab(b.dataset.tab);
 
@@ -374,14 +425,23 @@ async function start() {
   const m = location.hash.match(/^#t=([0-9a-f]{32})$/);
   if (m) { tagCode = m[1]; return showTag(tagCode); }
   const { data } = await sb.auth.getSession();
-  if (wantsConfirm) history.replaceState(null, "", here);
-  if (!data.session) return show("login");
+  if (location.search) history.replaceState(null, "", here);
+  if (returned.has("error") || returned.has("error_description")) {
+    localStorage.removeItem(RESET);
+    say(T("The link has expired or was already used. Try logging in, or ask for a new link."), "err");
+  } else if (returned.has("message")) {
+    say(T("One link confirmed. Now press the link sent to your other email address."));
+  }
+  if (!data.session) {
+    localStorage.removeItem(RESET);
+    if (justConfirmed && $("status").hidden) say(T("Email confirmed. You can now log in."));
+    return show("login");
+  }
+  if (localStorage.getItem(RESET)) return show("reset");
   if (wantsConfirm) tab = "settings";
   await showPanel();
   if (wantsConfirm) { $("security").open = true; await drawSecurity(); }
+  if (justConfirmed && !returned.has("error") && !returned.has("message")) say(T("Email confirmed. Welcome!"));
 }
 addEventListener("hashchange", () => { if (location.hash.startsWith("#t=")) location.reload(); });
-start()
-  // fixed text only: never print what a link puts in the address bar
-  .then(() => { if (returned.has("error") || returned.has("error_description")) say(T("The link did not work. Try again.")); })
-  .catch(e => say(T("Something went wrong: ") + e.message));
+start().catch(fail);
