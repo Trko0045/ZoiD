@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ZIO</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#f4f7f6;--card:#fff;--ink:#12302b;--mut:#5b716d;--acc:#0f7c6b;--line:#d5e2df}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1716;--card:#172422;--ink:#e6f1ef;--mut:#9db3af;--acc:#3cc0a8;--line:#2a3d3a}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:520px;padding:16px 16px 40px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+h1{margin:0;letter-spacing:.12em;color:var(--acc)}h2{margin:0 0 8px;font-size:1.15rem}h3{margin:4px 0;font-size:1.05rem}
+p{margin:6px 0}a{color:var(--acc)}.mut{color:var(--mut);font-size:.88rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
+input,select,textarea{width:100%;padding:11px;font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+input[type=checkbox]{width:auto;margin-right:6px}
+button{padding:11px 14px;margin:10px 6px 0 0;font-size:1rem;border:0;border-radius:10px;background:var(--acc);color:var(--card);font-weight:600}
+button.alt{background:transparent;color:var(--acc);border:1px solid var(--line)}
+.row{border-top:1px solid var(--line);padding:12px 0}
+.missing{color:#c0392b;font-weight:700}
+img.pet{display:block;width:100%;max-height:280px;object-fit:cover;border-radius:10px;margin:8px 0}
+#map{height:300px;border-radius:10px;margin-top:8px;z-index:0}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>ZIO</h1>
+<p id="status" class="mut" role="status"></p>
+
+<section id="login" hidden>
+<form class="card" id="loginForm">
+<h2>Log in</h2>
+<label>Email<input name="email" type="email" required autocomplete="email"></label>
+<label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+<button>Log in</button>
+<button type="button" class="alt" data-go="signup">Create account</button>
+</form>
+</section>
+
+<section id="signup" hidden>
+<form class="card" id="signupForm">
+<h2>Create account</h2>
+<p class="mut">Your personal details are locked once saved. Check them first.</p>
+<label>Full name<input name="full_name" required maxlength="100"></label>
+<label>Email<input name="email" type="email" required></label>
+<label>Password (at least 8 characters)<input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+<label>Phone<input name="phone" type="tel" required minlength="3" maxlength="30"></label>
+<label>Address<input name="address" required maxlength="200"></label>
+<label>Postcode<input name="postcode" required maxlength="20"></label>
+<label>City<input name="city" required maxlength="100"></label>
+<label>Country<input name="country" required maxlength="60" value="Denmark"></label>
+<label>Emergency phone (optional)<input name="backup_phone" type="tel" maxlength="30"></label>
+<label><input type="checkbox" required>I agree that these details are stored for this ZIO test.</label>
+<button>Create account</button>
+<button type="button" class="alt" data-go="login">Back</button>
+</form>
+</section>
+
+<section id="panel" hidden>
+<div class="card"><h2 id="hello"></h2><p class="mut" id="mine"></p><button class="alt" id="logout">Log out</button></div>
+<div class="card">
+<h2>Contact requests</h2>
+<div id="map" hidden></div>
+<div id="reqs"></div>
+</div>
+<div class="card"><h2>My animals</h2><div id="animals"></div></div>
+<form class="card" id="animalForm">
+<h2>Add an animal</h2>
+<p class="mut">Name, species, breed, sex, birth date, colour and chip number are locked once saved. To change them you must delete the animal, which also needs a new tag.</p>
+<label>Name<input name="name" required maxlength="60"></label>
+<label>Species<select name="species"><option>Dog</option><option>Cat</option><option>Horse</option><option>Other</option></select></label>
+<label>Breed<input name="breed" maxlength="60"></label>
+<label>Sex<select name="sex"><option>Female</option><option>Male</option><option>Unknown</option></select></label>
+<label>Date of birth<input name="born" type="date"></label>
+<label>Colour and markings<input name="colour" maxlength="100"></label>
+<label>Chip number (optional, 15 digits)<input name="chip" inputmode="numeric" pattern="[0-9]{15}"></label>
+<label>Picture<input name="photo" type="file" accept="image/*"></label>
+<label>Allergies, medical notes (shown to finders)<textarea name="notes" maxlength="300"></textarea></label>
+<label><input type="checkbox" name="show_phone">Show my phone number to finders</label>
+<button>Save animal</button>
+</form>
+<div class="card"><h2>&#128274; Veterinarian database</h2><p class="mut">Locked. Planned for verified clinics on a paid plan.</p></div>
+</section>
+
+<section id="found" hidden>
+<div class="card" id="profile"></div>
+<form class="card" id="contactForm">
+<h2>Contact the owner</h2>
+<label>Message<textarea name="message" required maxlength="500">I found your animal.</textarea></label>
+<label>Your phone or email (optional)<input name="contact" maxlength="100"></label>
+<label><input type="checkbox" name="loc">Send my current location to the owner</label>
+<button>Send</button>
+<p class="mut" id="sent" role="status"></p>
+</form>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
