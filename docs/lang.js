@@ -1,6 +1,11 @@
 // Translations. English text is the key, so a missing entry simply stays English.
 const TEXT = {
  "da": {
+  "Time left to confirm: {t}": "Tid tilbage til at bekræfte: {t}",
+  "Time ran out. The link is deleted and anything written with it does not work.": "Tiden løb ud. Linket er slettet, og det, der er skrevet med det, virker ikke.",
+  "You have 20 minutes to write and confirm. After that the link is deleted.": "Du har 20 minutter til at skrive og bekræfte. Derefter slettes linket.",
+  "I understand that this can only be done once.": "Jeg forstår, at det kun kan gøres én gang.",
+  "Show tag link": "Vis tag-link",
   "No ZoiD tag on this card yet. Hold your phone to your new tag, then choose this animal. No tag? Buy one from us.": "Der er intet ZoiD-tag på dette kort endnu. Hold telefonen mod dit nye tag, og vælg så dette dyr. Intet tag? Køb et hos os.",
   "No tag yet": "Intet tag endnu",
   "Add a ZoiD tag to this card first. Then you can subscribe.": "Føj først et ZoiD-tag til dette kort. Derefter kan du abonnere.",
@@ -315,6 +320,11 @@ const TEXT = {
   "Name, species, breed, sex, birth date, colour and chip number are locked once saved. To change them you must delete the animal, add it again and link its tag.": "Navn, art, race, køn, fødselsdato, farve og chipnummer låses, når de er gemt. For at ændre dem skal du slette dyret, tilføje det igen og knytte dets tag."
  },
  "pl": {
+  "Time left to confirm: {t}": "Pozostały czas na potwierdzenie: {t}",
+  "Time ran out. The link is deleted and anything written with it does not work.": "Czas minął. Link został usunięty i nie działa to, co nim zapisano.",
+  "You have 20 minutes to write and confirm. After that the link is deleted.": "Masz 20 minut na zapis i potwierdzenie. Potem link zostanie usunięty.",
+  "I understand that this can only be done once.": "Rozumiem, że można to zrobić tylko raz.",
+  "Show tag link": "Pokaż link taga",
   "No ZoiD tag on this card yet. Hold your phone to your new tag, then choose this animal. No tag? Buy one from us.": "Ta karta nie ma jeszcze taga ZoiD. Przyłóż telefon do nowego taga i wybierz to zwierzę. Nie masz taga? Kup go u nas.",
   "No tag yet": "Brak taga",
   "Add a ZoiD tag to this card first. Then you can subscribe.": "Najpierw dodaj tag ZoiD do tej karty. Potem możesz wykupić subskrypcję.",

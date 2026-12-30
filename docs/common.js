@@ -41,6 +41,7 @@ function errorText(e) {
   if (/sending .*email/i.test(m)) return T("We could not send the email. Please try again later.");
   if (/TAG_TAKEN/.test(m)) return T("This tag has already been activated.");
   if (/TAG_NOT_ACTIVE/.test(m)) return T("This tag is not active.");
+  if (/LINK_EXPIRED/.test(m)) return T("Time ran out. The link is deleted and anything written with it does not work.");
   if (/NO_SETUP/.test(m)) return T("Tag setup is not open for this animal.");
   if (/NO_TAG/.test(m)) return T("Add a ZoiD tag to this card first.");
   if (/NOT_PAID/.test(m)) return T("Add paid time first.");

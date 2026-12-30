@@ -161,7 +161,7 @@ $("pendingSkip").onclick = forgetPending;
 async function linked(animalId, needsWriting) {
   openRows.add(animalId);
   await drawAnimals();
-  if (needsWriting) await openSetup(check(await sb.from("animals").select("id, name").eq("id", animalId).single()));
+  if (needsWriting) openSetup(check(await sb.from("animals").select("id, name").eq("id", animalId).single()));
   else say(T("Tag linked. Test it by holding your phone to it."));
 }
 
@@ -263,6 +263,7 @@ function refresh() {
 
 async function drawAnimals() {
   const list = check(await sb.from("animals").select("*").order("created_at"));
+  check(await sb.rpc("expire_links"));
   const tags = check(await sb.from("tags").select("serial, animal_id, for_animal"));
   const waiting = check(await sb.from("sub_requests").select("id, animal_id, period"));
   const unused = tags.filter(t => !t.animal_id && !t.for_animal);
@@ -296,21 +297,55 @@ function group(title, ...children) {
 
 // ---------- one-time tag setup ----------
 let setup = null;   // the animal and link being written
+let countdown;
 
-async function openSetup(a) {
-  const tag = check(await sb.rpc("my_tag_link", { p_animal: a.id }))[0];
-  setup = { id: a.id, link: linkFor(tag.code) };
+// Counts down the time left to confirm; the database enforces the same limit
+function startCountdown(seconds) {
+  const end = Date.now() + seconds * 1000;
+  const tick = () => act(async () => {
+    const left = Math.ceil((end - Date.now()) / 1000);
+    if (!setup || $("setup").hidden) return clearInterval(countdown);
+    if (left > 0) {
+      $("setupTime").textContent = T("Time left to confirm: {t}", { t: Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") });
+      return;
+    }
+    clearInterval(countdown);
+    setup = null;
+    check(await sb.rpc("expire_links"));
+    show("panel");
+    await drawAnimals();
+    say(T("Time ran out. The link is deleted and anything written with it does not work."), "err");
+  });
+  clearInterval(countdown);
+  countdown = setInterval(tick, 1000);
+  tick();
+}
+
+// The link is not even fetched until the one-time rule is accepted
+function openSetup(a) {
+  clearInterval(countdown);
+  setup = { id: a.id, link: "" };
   say("");
   $("setupTitle").textContent = T("Set up the tag for {name}", { name: a.name });
-  $("setupLink").textContent = setup.link;
-  $("setupWrite").hidden = $("setupCheck").hidden = !hasNfc;
-  $("setupNoNfc").hidden = hasNfc;
-  $("setupResult").textContent = "";
-  $("setupSure").checked = false;
-  $("setupConfirm").disabled = true;
+  $("setupTerms").hidden = false;
+  $("setupSteps").hidden = true;
+  $("setupAccept").checked = $("setupSure").checked = false;
+  $("setupShow").disabled = $("setupConfirm").disabled = true;
+  $("setupLink").textContent = $("setupResult").textContent = "";
   show("setup");
   scrollTo(0, 0);
 }
+$("setupAccept").onchange = () => { $("setupShow").disabled = !$("setupAccept").checked; };
+$("setupShow").onclick = () => act(async () => {
+  const tag = check(await sb.rpc("my_tag_link", { p_animal: setup.id }))[0];
+  setup.link = linkFor(tag.code);
+  $("setupLink").textContent = setup.link;
+  $("setupWrite").hidden = $("setupCheck").hidden = !hasNfc;
+  $("setupNoNfc").hidden = hasNfc;
+  $("setupTerms").hidden = true;
+  $("setupSteps").hidden = false;
+  startCountdown(tag.seconds_left);
+});
 $("setupWrite").onclick = () => act(() => writeTag(setup.link));
 $("setupCopy").onclick = () => act(() => copyLink(setup.link));
 $("setupRead").onclick = () => act(() => checkTag(setup.link, $("setupResult")));
@@ -403,7 +438,7 @@ function animalCard(a, tag, request) {
       btn(T(a.missing ? "Mark as found" : "Report missing"), () => act(() => update({ missing: !a.missing, missing_message: msg.value.trim() })))),
     group("NFC tag",
       el("p", tag ? T("Tag #{n}", { n: tag.serial }) : T(a.tag_setup ? "Your tag setup is ready." : "No tag yet")),
-      ...(a.tag_setup ? [btn(T("Set up your tag"), () => act(() => openSetup(a)))] : [])),
+      ...(a.tag_setup ? [btn(T("Set up your tag"), () => openSetup(a))] : [])),
     subscriptionGroup(a, tag, request),
     group("Remove", el("p", T("Needs email confirmation."), "mut"), del));
   return card;

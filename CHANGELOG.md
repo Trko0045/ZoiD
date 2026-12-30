@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22.0 (2026-12-30)
+- A shown tag link must be confirmed within 20 minutes, with a countdown on the setup screen
+- An unconfirmed link is then deleted; a bought tag stays on the account with a new link
+- Database upgrade required (run setup.sql again)
+
+## 0.21.0 (2026-12-30)
+- Tag setup: the link and the write buttons appear only after accepting that it can be done once
+- No database changes since 0.20.0
+
 ## 0.20.0 (2026-12-30)
 - A card without a ZoiD tag now asks for one, and no longer says that a tag has expired
 - Subscriptions, payments and new tag links only work on a card that has a tag (checked by the database)
