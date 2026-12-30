@@ -5,6 +5,11 @@
 - Monthly subscription price (15 to 25 kr) to be decided. Yearly is 120 kr, a tag 50 kr.
 - Veterinarian database for verified clinics
 
+## Planned: custom tags (extra, on top of the profile and NFC)
+- Own designs
+- QR code with the same link printed on the tag
+- Engraved names
+
 ## Ideas to decide on
 - Daily maximum for pets per animal
 - Push or email alerts when a tag is scanned

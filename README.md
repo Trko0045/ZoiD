@@ -8,6 +8,7 @@ Universal animal ID: a concept demo.
 - Report an animal missing and see where its tag was scanned
 - Problem reports from customers, answered in an admin panel
 - Admin panel for subscriptions and tag programming
+- One-time tag setup, so paying customers can write their own NFC tag
 - English, Danish and Polish
 
 **Live demo:** https://trko0045.github.io/ZoiD/

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.0 (2026-12-30)
+- Admin panel: new "Customer animals" view to record payments on an animal and send it a tag setup
+- Customers with a paid animal can write their own tag from the animal card, once; old tags can be reused
+- Clearer instructions on the animal card for linking a bought tag
+- Database upgrade required (run setup.sql again)
+
 ## 0.15.0 (2026-12-30)
 - New admin panel: customers' subscriptions, search and filters, record payments, answer problem reports
 - Tag programming page opens by itself when a new link is ready; a tag must be checked and confirmed

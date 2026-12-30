@@ -41,6 +41,8 @@ function errorText(e) {
   if (/sending .*email/i.test(m)) return T("We could not send the email. Please try again later.");
   if (/TAG_TAKEN/.test(m)) return T("This tag has already been activated.");
   if (/TAG_NOT_ACTIVE/.test(m)) return T("This tag is not active.");
+  if (/NO_SETUP/.test(m)) return T("Tag setup is not open for this animal.");
+  if (/NOT_PAID/.test(m)) return T("Add paid time first.");
   if (/ISSUE_LIMIT/.test(m)) return T("You already have 3 open reports.");
   if (/NOT_ADMIN|BAD_VALUE|NOT_YOUR_ANIMAL/.test(m)) return T("That is not allowed.");
   if (/WAIT/.test(m)) return T("Please wait a couple of minutes before sending again.");
@@ -89,3 +91,30 @@ function twoTap(button, fn, again = "Tap again to delete for good") {
   return button;
 }
 
+
+// ---------- NFC (writing and reading only exist in Chrome on Android) ----------
+const hasNfc = "NDEFReader" in window;
+const linkFor = code => appUrl + "#t=" + code;
+
+async function writeTag(link) {
+  say(T("Hold the tag against the back of the phone."));
+  await new NDEFReader().write({ records: [{ recordType: "url", data: link }] });
+  say(T("Tag written."));
+}
+
+// Reads one tag and shows in "result" whether it holds the right link
+async function checkTag(link, result) {
+  const reader = new NDEFReader(), stop = new AbortController();
+  result.textContent = T("Hold the tag against the back of the phone.");
+  await reader.scan({ signal: stop.signal });
+  reader.onreading = ({ message }) => {
+    stop.abort();
+    const found = message.records.some(r => r.recordType === "url" && new TextDecoder().decode(r.data) === link);
+    result.textContent = T(found ? "Correct tag." : "Wrong tag: it has a different link.");
+  };
+}
+
+async function copyLink(link) {
+  try { await navigator.clipboard.writeText(link); say(T("Link copied.")); }
+  catch { say(T("Copy the link shown below the button.")); }
+}

@@ -29,7 +29,7 @@ function addMonths(date, n) {
   return d;
 }
 function subscriptionText(a, tag) {
-  if (!tag) return T("No tag yet. Buy a ZoiD tag and hold your phone to it to activate it.");
+  if (!tag) return T(a.tag_setup ? "Your tag setup is ready." : "No tag yet. Bought a ZoiD tag? Hold your phone to it to link it to this animal.");
   const values = { n: tag.serial };
   if (!a.paid_until) return T("Tag #{n}: waiting for payment.", values);
   const now = new Date(), paid = new Date(a.paid_until), normal = addMonths(paid, 1), end = addMonths(paid, 3);
@@ -271,6 +271,37 @@ function group(title, ...children) {
   return g;
 }
 
+// ---------- one-time tag setup ----------
+let setup = null;   // the animal and link being written
+
+async function openSetup(a) {
+  const tag = check(await sb.rpc("my_tag_link", { p_animal: a.id }))[0];
+  setup = { id: a.id, link: linkFor(tag.code) };
+  say("");
+  $("setupTitle").textContent = T("Set up the tag for {name}", { name: a.name });
+  $("setupLink").textContent = setup.link;
+  $("setupWrite").hidden = $("setupCheck").hidden = !hasNfc;
+  $("setupNoNfc").hidden = hasNfc;
+  $("setupResult").textContent = "";
+  $("setupSure").checked = false;
+  $("setupConfirm").disabled = true;
+  show("setup");
+  scrollTo(0, 0);
+}
+$("setupWrite").onclick = () => act(() => writeTag(setup.link));
+$("setupCopy").onclick = () => act(() => copyLink(setup.link));
+$("setupRead").onclick = () => act(() => checkTag(setup.link, $("setupResult")));
+$("setupSure").onchange = () => { $("setupConfirm").disabled = !$("setupSure").checked; };
+$("setupClose").onclick = () => { setup = null; show("panel"); };
+$("setupConfirm").onclick = () => act(async () => {
+  $("setupConfirm").disabled = true;
+  check(await sb.rpc("confirm_my_tag", { p_animal: setup.id }));
+  setup = null;
+  show("panel");
+  await drawAnimals();
+  say(T("Your tag is ready. Hold your phone to it to test it."));
+});
+
 function animalCard(a, tag) {
   const card = el("details", "", "card");
   card.open = openRows.has(a.id);
@@ -319,6 +350,7 @@ function animalCard(a, tag) {
     group("Missing", labelled("Missing message", msg),
       btn(T(a.missing ? "Mark as found" : "Report missing"), () => act(() => update({ missing: !a.missing, missing_message: msg.value.trim() })))),
     group("NFC tag", el("p", subscriptionText(a, tag)),
+      ...(a.tag_setup && new Date(a.paid_until) > new Date() ? [btn(T("Set up your tag"), () => act(() => openSetup(a)))] : []),
       el("p", T("Tag 50 kr. Subscription 120 kr a year; a monthly price is coming."), "mut")),
     group("Remove", el("p", T("Needs email confirmation."), "mut"), del));
   return card;

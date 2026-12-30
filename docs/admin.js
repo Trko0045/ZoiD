@@ -7,8 +7,6 @@ const STATES = {
 };
 let me = null, current = null;   // current = the tag on the programming page
 
-const linkFor = code => appUrl + "#t=" + code;
-
 // ---------- who may be here ----------
 function gate(text, { confirm = false, login = false } = {}) {
   $("gateText").textContent = T(text);
@@ -34,9 +32,10 @@ function openView(name) {
   show("admin");
   say("");
   $("tagsView").hidden = name !== "tags";
+  $("customersView").hidden = name !== "customers";
   $("issuesView").hidden = name !== "issues";
   for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-current", String(b.dataset.view === name));
-  return name === "tags" ? drawTags() : drawReports();
+  return { tags: drawTags, customers: drawCustomers, issues: drawReports }[name]();
 }
 
 async function drawSummary() {
@@ -92,6 +91,42 @@ const makeTags = count => guarded(async () => {
   await openProgram(first);   // a new link is ready to be written
 });
 
+// ---------- customers' animals ----------
+async function drawCustomers() {
+  await drawSummary();
+  const list = check(await sb.rpc("admin_animals", { p_find: $("findAnimal").value.trim() }));
+  $("animalList").replaceChildren(...list.map(customerCard));
+  if (!list.length) $("animalList").append(el("p", T("None yet."), "mut"));
+}
+
+function customerCard(a) {
+  const card = el("div", "", "card");
+  const paid = !!a.paid_until && new Date(a.paid_until) > new Date();
+  card.append(el("h3", a.animal), el("p", [a.owner_name, a.email].join(" · "), "mut"),
+    el("p", a.paid_until ? T("Paid until {date}", { date: day(a.paid_until) }) : T("Not paid")),
+    el("p", a.tag ? T("Tag #{n}", { n: a.tag }) : T("No tag linked"), "mut"));
+  const change = (fn, values) => guarded(async () => {
+    check(await sb.rpc(fn, { p_animal: a.id, ...values }));
+    await drawCustomers();
+    say(T("Saved."));
+  });
+  const add = (text, months) => btn(T(text), () => change("admin_pay_animal", { p_months: months }));
+  const less = (text, months) => twoTap(btn(T(text), null, "alt"), () => change("admin_pay_animal", { p_months: months }), "Tap again to remove time");
+  card.append(add("+1 month", 1), add("+1 year", 12), less("-1 month", -1), less("-1 year", -12));
+  const setup = el("div", "", "group");
+  if (a.tag_setup) {
+    setup.append(el("p", T("Tag setup sent. Waiting for the customer.")),
+      btn(T("Withdraw"), () => change("admin_tag_setup", { p_on: false }), "alt"));
+  } else if (paid) {
+    setup.append(btn(T("Send tag setup"), () => change("admin_tag_setup", { p_on: true })));
+    if (a.tag) setup.append(el("p", T("Their current tag stops working when they confirm the new one."), "mut"));
+  } else {
+    setup.append(el("p", T("Add paid time to send tag setup."), "mut"));
+  }
+  card.append(setup);
+  return card;
+}
+
 // ---------- programming page ----------
 async function openProgram(serial) {
   const tag = check(await sb.rpc("admin_tag", { p_serial: serial }))[0];
@@ -102,10 +137,8 @@ async function openProgram(serial) {
   $("programWho").textContent = tag.animal ? [tag.animal, tag.email].join(" · ") : T("New tag, not sold yet. Write the number on the package.");
   $("programReplace").hidden = !(tag.replaces && !tag.written);
   $("programLink").textContent = linkFor(tag.code);
-  // writing and reading from the browser only exist in Chrome on Android
-  const nfc = "NDEFReader" in window;
-  $("write").hidden = $("checkGroup").hidden = !nfc;
-  $("noNfc").hidden = nfc;
+  $("write").hidden = $("checkGroup").hidden = !hasNfc;
+  $("noNfc").hidden = hasNfc;
   $("readResult").textContent = "";
   $("sure").checked = false;
   $("confirmWritten").disabled = true;
@@ -113,27 +146,9 @@ async function openProgram(serial) {
   scrollTo(0, 0);
 }
 
-$("write").onclick = () => act(async () => {
-  say(T("Hold the tag against the back of the phone."));
-  await new NDEFReader().write({ records: [{ recordType: "url", data: linkFor(current.code) }] });
-  say(T("Tag written."));
-});
-
-$("read").onclick = () => act(async () => {
-  const reader = new NDEFReader(), stop = new AbortController(), link = linkFor(current.code);
-  $("readResult").textContent = T("Hold the tag against the back of the phone.");
-  await reader.scan({ signal: stop.signal });
-  reader.onreading = ({ message }) => {
-    stop.abort();
-    const found = message.records.some(r => r.recordType === "url" && new TextDecoder().decode(r.data) === link);
-    $("readResult").textContent = T(found ? "Correct tag." : "Wrong tag: it has a different link.");
-  };
-});
-
-$("copy").onclick = () => act(async () => {
-  try { await navigator.clipboard.writeText(linkFor(current.code)); say(T("Link copied.")); }
-  catch { say(T("Copy the link shown below the button.")); }
-});
+$("write").onclick = () => act(() => writeTag(linkFor(current.code)));
+$("read").onclick = () => act(() => checkTag(linkFor(current.code), $("readResult")));
+$("copy").onclick = () => act(() => copyLink(linkFor(current.code)));
 
 $("sure").onchange = () => { $("confirmWritten").disabled = !$("sure").checked; };
 $("confirmWritten").onclick = () => guarded(async () => {
@@ -178,6 +193,7 @@ function reportCard(i) {
 for (const b of document.querySelectorAll("[data-view]")) {
   b.onclick = () => guarded(() => openView(b.dataset.view));
 }
+$("findAnimalForm").onsubmit = e => { e.preventDefault(); guarded(drawCustomers); };
 $("findForm").onsubmit = e => { e.preventDefault(); guarded(drawTags); };
 $("filter").onchange = () => guarded(drawTags);
 $("openOnly").onchange = () => guarded(drawReports);
