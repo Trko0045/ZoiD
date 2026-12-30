@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.20.0 (2026-12-30)
+- A card without a ZoiD tag now asks for one, and no longer says that a tag has expired
+- Subscriptions, payments and new tag links only work on a card that has a tag (checked by the database)
+- One-off script for customers who never got a physical tag (remove-unsent-tags.sql)
+- Database upgrade required (run setup.sql again)
+
+## 0.19.0 (2026-12-30)
+- Writing a tag with an iPhone: step-by-step instructions for the NFC Tools app, for customers and admins
+- Home page matches the current tag, animal card and subscription flow, with a new FAQ and news entry
+- Settings > Plan explains the free card and the prices
+- README, setup guide and database commands brought up to date
+- Small code and style clean-up
+- No database changes since 0.18.0
+
 ## 0.18.0 (2026-12-30)
 - The first animal is free; each further animal needs a new ZoiD tag
 - Tags belong to accounts: scan a tag to add it, or an admin adds one to the account

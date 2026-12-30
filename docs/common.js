@@ -42,6 +42,7 @@ function errorText(e) {
   if (/TAG_TAKEN/.test(m)) return T("This tag has already been activated.");
   if (/TAG_NOT_ACTIVE/.test(m)) return T("This tag is not active.");
   if (/NO_SETUP/.test(m)) return T("Tag setup is not open for this animal.");
+  if (/NO_TAG/.test(m)) return T("Add a ZoiD tag to this card first.");
   if (/NOT_PAID/.test(m)) return T("Add paid time first.");
   if (/ISSUE_LIMIT/.test(m)) return T("You already have 3 open reports.");
   if (/NOT_ADMIN|BAD_VALUE|NOT_YOUR_ANIMAL/.test(m)) return T("That is not allowed.");
@@ -101,6 +102,25 @@ async function writeTag(link) {
   await new NDEFReader().write({ records: [{ recordType: "url", data: link }] });
   say(T("Tag written."));
 }
+
+// Shown instead of the write buttons on browsers that can't write tags, such as every iPhone browser
+function fillNoNfcHelp(box) {
+  const steps = el("ol");
+  steps.append(...[
+    T("Press Copy tag link above."),
+    T("Open the free app NFC Tools and choose Write, then Add a record, then URL."),
+    T("Paste the whole link and press OK."),
+    T("Press Write and hold the top of the iPhone against the tag."),
+    T("To check it, choose Read in NFC Tools and hold the tag again. It must show the same link.")
+  ].map(text => el("li", text)));
+  const app = el("a", T("Get NFC Tools for iPhone"));
+  app.href = "https://apps.apple.com/app/id1252962749";
+  app.target = "_blank";
+  app.rel = "noopener noreferrer";
+  box.append(el("p", T("This browser can't write tags. On an iPhone, use the NFC Tools app:")), steps, app,
+    el("p", T("On Android, open this page in Chrome to write here.")));
+}
+for (const box of document.querySelectorAll(".no-nfc")) fillNoNfcHelp(box);
 
 // Reads one tag and shows in "result" whether it holds the right link
 async function checkTag(link, result) {

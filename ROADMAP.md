@@ -4,6 +4,7 @@
 - Automatic card and MobilePay payment (payments are recorded by hand for now)
 - Monthly subscription price (15 to 25 kr) to be decided. Yearly is 120 kr, a tag 50 kr.
 - Veterinarian database for verified clinics
+- iPhone app, so tags can be written there without NFC Tools (web browsers on iPhone can't write NFC)
 
 ## Planned: custom tags (extra, on top of the profile and NFC)
 - Own designs

@@ -11,7 +11,6 @@ const confirmedPage = appUrl + "?confirmed=1";   // email links come back to the
 const POLL_MS = 20000;  // how often an open app looks for new requests
 const PENDING = "zoidActivate";   // code of a scanned tag that is waiting to be activated
 const confirmTarget = query.get("confirm");
-const wantsConfirm = !!confirmTarget;
 const justConfirmed = query.has("confirmed");
 // Remembered, so that closing the page doesn't skip the new-password step
 const RESET = "zoidMustReset";
@@ -326,7 +325,12 @@ $("setupConfirm").onclick = () => act(async () => {
   say(T("Your tag is ready. Hold your phone to it to test it."));
 });
 
-function subscriptionGroup(a, request) {
+function subscriptionGroup(a, tag, request) {
+  // without a tag there is nothing to renew; time already paid is still shown
+  if (!tag) {
+    const paid = new Date(a.paid_until) > new Date();   // no date counts as not paid
+    return group("Subscription", el("p", paid ? subscriptionText(a) : T("Add a ZoiD tag to this card first. Then you can subscribe.")));
+  }
   const box = group("Subscription", el("p", subscriptionText(a)));
   if (request) {
     box.append(el("p", T(request.period === "year" ? "Request sent for 1 year. We will contact you about payment." : "Request sent for 1 month. We will contact you about payment.")),
@@ -357,11 +361,13 @@ function animalCard(a, tag, request) {
   thumb.className = "thumb";
   const title = el("span");
   title.append(el("strong", a.name), el("span", describe(a), "mut"));
+  if (!tag) title.append(el("span", T("No tag yet"), "mut"));
   if (a.missing) title.append(el("span", T("Reported missing"), "missing"));
   title.append(el("span", "\u2764\uFE0F " + (a.pets || 0), "pets"));
   top.append(thumb, title);
   card.append(top);
   if (a.photo_path) card.append(photo(a));
+  if (!tag && !a.tag_setup) card.append(el("p", T("No ZoiD tag on this card yet. Hold your phone to your new tag, then choose this animal. No tag? Buy one from us."), "warning"));
   card.append(el("p", [a.born && T("Born ") + a.born, a.chip && T("Chip ") + a.chip].filter(Boolean).join(" · "), "mut"));
 
   const notes = el("textarea"); notes.value = a.notes || ""; notes.maxLength = 300;
@@ -396,9 +402,9 @@ function animalCard(a, tag, request) {
     group("Missing", labelled("Missing message", msg),
       btn(T(a.missing ? "Mark as found" : "Report missing"), () => act(() => update({ missing: !a.missing, missing_message: msg.value.trim() })))),
     group("NFC tag",
-      el("p", tag ? T("Tag #{n}", { n: tag.serial }) : T(a.tag_setup ? "Your tag setup is ready." : "No tag yet. Bought a ZoiD tag? Hold your phone to it.")),
+      el("p", tag ? T("Tag #{n}", { n: tag.serial }) : T(a.tag_setup ? "Your tag setup is ready." : "No tag yet")),
       ...(a.tag_setup ? [btn(T("Set up your tag"), () => act(() => openSetup(a)))] : [])),
-    subscriptionGroup(a, request),
+    subscriptionGroup(a, tag, request),
     group("Remove", el("p", T("Needs email confirmation."), "mut"), del));
   return card;
 }
@@ -511,6 +517,7 @@ onSubmit("animalForm", async (f, inputs) => {
   const res = await sb.rpc("add_animal", { p_animal: animal, p_tag: f.tag ? Number(f.tag) : null });
   if (res.error) { await removePhoto(animal.photo_path); throw res.error; }
   $("addBox").open = false;
+  openRows.add(res.data.id);   // show what comes next on the new card
   if (f.tag) await linked(res.data.id, res.data.write);
   else {
     await drawAnimals();
@@ -585,9 +592,9 @@ async function start() {
   }
   if (localStorage.getItem(RESET)) return show("reset");
   if (confirmTarget === "admin") return location.replace("admin.html");
-  if (wantsConfirm) tab = "settings";
+  if (confirmTarget) tab = "settings";
   await showPanel();
-  if (wantsConfirm) { $("security").open = true; await drawSecurity(); }
+  if (confirmTarget) { $("security").open = true; await drawSecurity(); }
   if (justConfirmed && !returned.has("error") && !returned.has("message")) say(T("Email confirmed. Welcome!"));
 }
 document.addEventListener("visibilitychange", refresh);   // catch up on return

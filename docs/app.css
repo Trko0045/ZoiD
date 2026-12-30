@@ -2,7 +2,7 @@
 @media (prefers-color-scheme:dark){:root{--bg:#0e1716;--card:#172422;--ink:#e6f1ef;--mut:#9db3af;--acc:#3cc0a8;--line:#2a3d3a}}
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:520px;padding:16px 16px 40px;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
-h1{margin:0;letter-spacing:.06em;color:var(--acc)}h2{margin:0 0 8px;font-size:1.15rem}h3{margin:4px 0;font-size:1.05rem}
+h1{margin:0}h2{margin:0 0 8px;font-size:1.15rem}h3{margin:4px 0;font-size:1.05rem}
 p{margin:6px 0}a{color:var(--acc)}.mut{color:var(--mut);font-size:.88rem}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
 label{display:block;font-size:.85rem;color:var(--mut);margin-top:8px}
@@ -13,7 +13,8 @@ button.alt{background:transparent;color:var(--acc);border:1px solid var(--line)}
 .missing{color:#c0392b;font-weight:700}
 img.pet{display:block;width:100%;max-height:280px;object-fit:cover;border-radius:10px;margin:8px 0}
 #map{height:300px;border-radius:10px;margin-top:8px;z-index:0}
-.logo{display:inline-block;color:var(--acc,#0f7c6b);text-decoration:none;font-weight:800;font-family:ui-rounded,"Nunito",system-ui,sans-serif;font-size:2.4rem;line-height:1.2}
+.logo{display:block;color:var(--acc);line-height:0}
+.no-nfc ol{margin:6px 0;padding-left:20px}
 [hidden]{display:none!important}
 header{display:flex;justify-content:space-between;align-items:center}
 h4{margin:0 0 4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}

@@ -102,12 +102,16 @@ function animalRow(a) {
   row.open = openRows.has(a.id);
   row.ontoggle = () => row.open ? openRows.add(a.id) : openRows.delete(a.id);
   const top = el("summary");
-  const [label, tone] = STATES[a.state];
+  const [label, tone] = a.tag ? STATES[a.state] : ["No tag linked", ""];
   top.append(el("strong", a.name), el("span", T(label), "badge " + tone));
   if (a.request) top.append(" ", el("span", T("Wants to subscribe"), "badge warn"));
-  row.append(top, el("p", [T(a.species), a.breed, a.chip && T("Chip ") + a.chip, a.tag ? T("Tag #{n}", { n: a.tag }) : T("No tag linked")]
+  row.append(top, el("p", [T(a.species), a.breed, a.chip && T("Chip ") + a.chip, a.tag && T("Tag #{n}", { n: a.tag })]
     .filter(Boolean).join(" · "), "mut"));
   if (a.paid_until) row.append(el("p", T("Paid until {date}", { date: day(a.paid_until) })));
+  if (!a.tag) {   // no payments or tag links before the card has a tag
+    row.append(el("p", T("The customer adds a ZoiD tag to this card first."), "mut"));
+    return row;
+  }
   row.append(...timeButtons("admin_pay_animal", { p_animal: a.id }));
   const setup = (on, done) => change("admin_tag_setup", { p_animal: a.id, p_on: on }, done);
   if (a.tag_setup) {
@@ -115,7 +119,7 @@ function animalRow(a) {
       btn(T("Withdraw"), () => setup(false, "Saved."), "alt"));
   } else if (a.state === "subscribed") {
     row.append(btn(T("Send tag setup"), () => setup(true, "Sent. It is now on their animal card."), "wide"));
-    if (a.tag) row.append(el("p", T("Their current tag stops working when they confirm the new one."), "mut"));
+    row.append(el("p", T("Their current tag stops working when they confirm the new one."), "mut"));
   } else {
     row.append(el("p", T("Add paid time to send tag setup."), "mut"));
   }

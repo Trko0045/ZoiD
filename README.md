@@ -1,17 +1,26 @@
-<img width="2286" height="1000" alt="zoid-logo-color" src="https://github.com/user-attachments/assets/f2cfdd31-a92e-4ce5-8362-fb9738ebb86d" />
+# <img width="2286" height="1000" alt="zoid-logo-color" src="https://github.com/user-attachments/assets/f2cfdd31-a92e-4ce5-8362-fb9738ebb86d" />
 
-# ZoiD
+# 
+
+# \# ZoiD
 
 Universal animal ID: a concept demo.
 
-- Tap an animal's NFC tag to open its profile
-- Owner accounts with verified email
-- ZoiD tags that the buyer activates for their animal
-- Report an animal missing and see where its tag was scanned
-- Problem reports from customers, answered in an admin panel
-- Admin panel for subscriptions and tag programming
-- One-time tag setup, so paying customers can write their own NFC tag
-- English, Danish and Polish
+* Tap an animal's NFC tag to open its profile
+* Owner accounts with verified email
+* ZoiD tags that go on the buyer's account and are linked to an animal
+* One free animal card; each further one needs a tag
+* Subscribe button that sends a request to the admin panel, once the card has a tag
+* Report an animal missing and see where its tag was scanned
+* Problem reports from customers, answered in an admin panel
+* Admin panel for customers, subscription requests and ready-made tags
+* One-time tag setup, so customers can write their own NFC tag
+* English, Danish and Polish
+
+## Which phones work
+
+* **Scanning a tag:** iPhone XS or newer, and Android phones with NFC switched on. No app needed.
+* **Writing a tag:** Chrome on Android writes from the page. On an iPhone, copy the link into the free NFC Tools app; web browsers on iPhone can't write NFC.
 
 **Live demo:** https://trko0045.github.io/ZoiD/
 
@@ -26,3 +35,4 @@ Major account changes are confirmed by email.
 Planned work: see [ROADMAP.md](ROADMAP.md).
 
 Home page news: edit the NEWS list in [docs/home-text.js](docs/home-text.js).
+
