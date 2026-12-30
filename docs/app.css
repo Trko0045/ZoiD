@@ -46,3 +46,4 @@ a.button.wide{margin:14px 0}
 .badge.warn{background:#e8873a;color:#fff;border-color:#e8873a}
 .tabs button[aria-current=true]{background:var(--acc);color:var(--card)}
 .link{font-size:.8rem;overflow-wrap:anywhere}
+details.group>summary strong{display:inline;margin-right:8px}

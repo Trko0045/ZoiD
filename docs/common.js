@@ -36,7 +36,7 @@ const ERRORS = {
 };
 function errorText(e) {
   const m = e.message || "";
-  if (/ANIMAL_LIMIT/.test(m)) return T("Free accounts can have 1 animal without a tag subscription.");
+  if (/ANIMAL_LIMIT/.test(m)) return T("You need a new ZoiD tag to add another animal.");
   if (/CONFIRM_EMAIL_FIRST/.test(m)) return T("Confirm by email first.");
   if (/sending .*email/i.test(m)) return T("We could not send the email. Please try again later.");
   if (/TAG_TAKEN/.test(m)) return T("This tag has already been activated.");

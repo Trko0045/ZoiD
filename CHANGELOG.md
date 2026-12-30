@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.18.0 (2026-12-30)
+- The first animal is free; each further animal needs a new ZoiD tag
+- Tags belong to accounts: scan a tag to add it, or an admin adds one to the account
+- Subscribe button on each animal card sends a request to the admin panel
+- Admin panel: subscription requests, and add or take back a customer's tag
+- Removed the unlimited "paid" account setting
+- Database upgrade required (run setup.sql again)
+
+## 0.17.0 (2026-12-30)
+- Admin panel simplified: customers with their animals underneath, one search box on every tab
+- Search by name, email, phone, animal, chip number or tag number
+- A customer's tag is changed only by sending a tag setup to their animal card
+- Admins can no longer see or rewrite customers' tag links
+- Writing tags is only for blank tags to sell
+- Database upgrade required (run setup.sql again)
+
 ## 0.16.0 (2026-12-30)
 - Admin panel: new "Customer animals" view to record payments on an animal and send it a tag setup
 - Customers with a paid animal can write their own tag from the animal card, once; old tags can be reused

@@ -2,9 +2,16 @@
 // Admin panel. Buttons here only ask; the database checks every request.
 const STATES = {
   subscribed: ["Subscribed", "good"], grace: ["Ended, still working", "warn"], lookup: ["Look-up only", "warn"],
-  expired: ["Expired", "warn"], waiting: ["Waiting for payment", "warn"], unsold: ["Not sold", ""],
-  replacement: ["Replacement to be written", "warn"], retired: ["Replaced", ""]
+  expired: ["Expired", "warn"], unpaid: ["Not paid", ""]
 };
+const SEARCH = {
+  requests: "Name, email, phone, animal, chip number or tag number",
+  customers: "Name, email, phone, animal, chip number or tag number",
+  sale: "Tag number",
+  issues: "Name, email, phone, animal, chip number or words in the report"
+};
+let view = "customers";
+const openRows = new Set();   // animals left open when the list is redrawn
 let me = null, current = null;   // current = the tag on the programming page
 
 // ---------- who may be here ----------
@@ -28,114 +35,146 @@ async function allowed() {
 const guarded = fn => act(async () => { if (await allowed()) await fn(); });
 
 // ---------- overview ----------
-function openView(name) {
+const DRAW = { customers: drawCustomers, requests: drawSubRequests, sale: drawSaleTags, issues: drawReports };
+
+async function openView(name) {
+  if (name !== view) $("find").value = "";
+  view = name;
   show("admin");
   say("");
-  $("tagsView").hidden = name !== "tags";
-  $("customersView").hidden = name !== "customers";
-  $("issuesView").hidden = name !== "issues";
+  for (const v in DRAW) $(v + "View").hidden = v !== name;
   for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-current", String(b.dataset.view === name));
-  return { tags: drawTags, customers: drawCustomers, issues: drawReports }[name]();
+  $("findLabel").textContent = T(SEARCH[name]);
+  await refresh();
 }
 
-async function drawSummary() {
+async function refresh() {
   const s = check(await sb.rpc("admin_summary"));
-  $("summary").textContent = T("Customers: {customers} · Subscribed: {subscribed} · Ended: {ended} · Tags to write: {to_write} · Open reports: {open_issues}", s);
+  $("summary").textContent = T("Customers: {customers} · Subscribed: {subscribed} · Requests: {requests} · Ended: {ended} · Tags to write: {to_write} · Open reports: {open_issues}", s);
+  await DRAW[view]();
 }
 
-// ---------- tags and subscriptions ----------
-async function drawTags() {
-  await drawSummary();
-  const list = check(await sb.rpc("admin_tags", { p_filter: $("filter").value, p_find: $("find").value.trim() }));
-  $("tagList").replaceChildren(...list.map(tagCard));
-  if (!list.length) $("tagList").append(el("p", T("None yet."), "mut"));
+// Calls one admin function, then redraws
+const change = (fn, values, done = "Saved.") => guarded(async () => {
+  check(await sb.rpc(fn, values));
+  await refresh();
+  say(T(done));
+});
+
+function fill(box, cards) {
+  box.replaceChildren(...cards);
+  if (!cards.length) box.append(el("p", T("Nothing found."), "mut"));
 }
 
-function tagCard(t) {
+// +1 / -1 month and year. Removing time needs a second tap.
+function timeButtons(fn, target) {
+  const add = (text, months) => btn(T(text), () => change(fn, { ...target, p_months: months }));
+  const less = (text, months) => twoTap(btn(T(text), null, "alt"), () => change(fn, { ...target, p_months: months }), "Tap again to remove time");
+  return [add("+1 month", 1), add("+1 year", 12), less("-1 month", -1), less("-1 year", -12)];
+}
+
+// ---------- customers and their animals ----------
+async function drawCustomers() {
+  const list = check(await sb.rpc("admin_customers", { p_find: $("find").value.trim(), p_filter: $("filter").value }));
+  const animals = list.flatMap(c => c.animals);
+  if ($("find").value.trim() && animals.length === 1) openRows.add(animals[0].id);   // a lookup with one hit
+  fill($("customerList"), list.map(customerCard));
+}
+
+function customerCard(c) {
   const card = el("div", "", "card");
-  const [label, tone] = STATES[t.state];
-  card.append(el("h3", "#" + t.serial), el("span", T(label), "badge " + tone));
-  if (t.animal) card.append(el("p", [t.animal, t.owner_name, t.email, t.phone].join(" · ")));
-  if (t.paid_until) card.append(el("p", T("Paid until {date}", { date: day(t.paid_until) }), "mut"));
-  if (t.credit_months) card.append(el("p", T("Prepaid months: {n}", { n: t.credit_months }), "mut"));
-  if (t.state === "retired") return card;
-  if (t.state !== "replacement") {
-    const add = (text, months, cls) => btn(T(text), () => addTime(t.serial, months), cls);
-    const less = (text, months) => twoTap(btn(T(text), null, "alt"), () => addTime(t.serial, months), "Tap again to remove time");
-    card.append(add("+1 month", 1), add("+1 year", 12), less("-1 month", -1), less("-1 year", -12));
+  card.append(el("h3", c.full_name), el("p", [c.email, c.phone, c.city].join(" · "), "mut"));
+  card.append(...c.animals.map(animalRow));
+  if (!c.animals.length) card.append(el("p", T("No animals yet."), "mut"));
+  const tags = el("div", "", "group");
+  for (const t of c.tags) {
+    tags.append(el("p", T("Tag #{n} is waiting on their account.", { n: t.serial })),
+      twoTap(btn(T("Take back"), null, "alt"), () => change("admin_take_tag", { p_serial: t.serial }), "Tap again to take it back"));
   }
+  tags.append(twoTap(btn(T("Add a tag to their account"), null, "wide"),
+    () => change("admin_give_tag", { p_user: c.id }, "The tag is on their account."), "Tap again to add a tag"));
+  card.append(tags);
+  return card;
+}
+
+function animalRow(a) {
+  const row = el("details", "", "group");
+  row.open = openRows.has(a.id);
+  row.ontoggle = () => row.open ? openRows.add(a.id) : openRows.delete(a.id);
+  const top = el("summary");
+  const [label, tone] = STATES[a.state];
+  top.append(el("strong", a.name), el("span", T(label), "badge " + tone));
+  if (a.request) top.append(" ", el("span", T("Wants to subscribe"), "badge warn"));
+  row.append(top, el("p", [T(a.species), a.breed, a.chip && T("Chip ") + a.chip, a.tag ? T("Tag #{n}", { n: a.tag }) : T("No tag linked")]
+    .filter(Boolean).join(" · "), "mut"));
+  if (a.paid_until) row.append(el("p", T("Paid until {date}", { date: day(a.paid_until) })));
+  row.append(...timeButtons("admin_pay_animal", { p_animal: a.id }));
+  const setup = (on, done) => change("admin_tag_setup", { p_animal: a.id, p_on: on }, done);
+  if (a.tag_setup) {
+    row.append(el("p", T("Tag setup sent. Waiting for the customer.")),
+      btn(T("Withdraw"), () => setup(false, "Saved."), "alt"));
+  } else if (a.state === "subscribed") {
+    row.append(btn(T("Send tag setup"), () => setup(true, "Sent. It is now on their animal card."), "wide"));
+    if (a.tag) row.append(el("p", T("Their current tag stops working when they confirm the new one."), "mut"));
+  } else {
+    row.append(el("p", T("Add paid time to send tag setup."), "mut"));
+  }
+  return row;
+}
+
+// ---------- customers asking to subscribe ----------
+async function drawSubRequests() {
+  const list = check(await sb.rpc("admin_sub_requests", { p_find: $("find").value.trim() }));
+  fill($("requestList"), list.map(requestCard));
+}
+
+function requestCard(r) {
+  const card = el("div", "", "card");
+  const year = r.period === "year";
+  card.append(el("h3", r.animal), el("p", [r.owner_name, r.email, r.phone].join(" · ")),
+    el("p", T(year ? "Wants 1 year" : "Wants 1 month") + " · " + new Date(r.created_at).toLocaleDateString(LANG)),
+    el("p", [r.tag ? T("Tag #{n}", { n: r.tag }) : T("No tag linked"),
+      r.paid_until && T("Paid until {date}", { date: day(r.paid_until) })].filter(Boolean).join(" · "), "mut"),
+    twoTap(btn(T(year ? "Paid: add 1 year" : "Paid: add 1 month"), null),
+      () => change("admin_pay_animal", { p_animal: r.animal_id, p_months: year ? 12 : 1 }), "Tap again to confirm payment"),
+    twoTap(btn(T("Dismiss"), null, "alt"), () => change("admin_dismiss_request", { p_id: r.id }), "Tap again to dismiss"));
+  return card;
+}
+
+// ---------- ready-made tags ----------
+async function drawSaleTags() {
+  const list = check(await sb.rpc("admin_sale_tags", { p_find: $("find").value.trim() }));
+  fill($("saleList"), list.map(saleCard));
+}
+
+function saleCard(t) {
+  const card = el("div", "", "card");
+  card.append(el("h3", "#" + t.serial),
+    el("span", T(t.written ? "Ready to sell" : "To be written"), "badge " + (t.written ? "good" : "warn")),
+    el("p", T("Months paid with this tag: {n}", { n: t.credit_months }), "mut"),
+    ...timeButtons("admin_add_time", { p_serial: t.serial }));
   const actions = el("div", "", "group");
-  actions.append(btn(T(t.written ? "Write this link again" : "Write tag"), () => guarded(() => openProgram(t.serial))));
-  if (t.written) actions.append(btn(T("New link"), () => replaceTag(t.serial), "alt"));
-  if (!t.written && !t.animal) actions.append(twoTap(btn(T("Discard"), null, "danger"), () => discardTag(t.serial)));
+  actions.append(btn(T("Write tag"), () => guarded(() => openProgram(t.serial))));
+  if (!t.written) {
+    actions.append(twoTap(btn(T("Discard"), null, "danger"), () => change("admin_discard_tag", { p_serial: t.serial })));
+  }
   card.append(actions);
   return card;
 }
 
-const addTime = (serial, months) => guarded(async () => {
-  check(await sb.rpc("admin_add_time", { p_serial: serial, p_months: months }));
-  await drawTags();
-  say(T("Tag #{n} updated.", { n: serial }));
-});
-const replaceTag = serial => guarded(async () => {
-  const next = check(await sb.rpc("admin_replace_tag", { p_serial: serial }));
-  await openProgram(next);
-});
-const discardTag = async serial => {
-  if (!await allowed()) return;
-  check(await sb.rpc("admin_discard_tag", { p_serial: serial }));
-  await drawTags();
-};
 const makeTags = count => guarded(async () => {
   const first = check(await sb.rpc("admin_create_tags", { p_count: count }));
   await openProgram(first);   // a new link is ready to be written
 });
 
-// ---------- customers' animals ----------
-async function drawCustomers() {
-  await drawSummary();
-  const list = check(await sb.rpc("admin_animals", { p_find: $("findAnimal").value.trim() }));
-  $("animalList").replaceChildren(...list.map(customerCard));
-  if (!list.length) $("animalList").append(el("p", T("None yet."), "mut"));
-}
-
-function customerCard(a) {
-  const card = el("div", "", "card");
-  const paid = !!a.paid_until && new Date(a.paid_until) > new Date();
-  card.append(el("h3", a.animal), el("p", [a.owner_name, a.email].join(" · "), "mut"),
-    el("p", a.paid_until ? T("Paid until {date}", { date: day(a.paid_until) }) : T("Not paid")),
-    el("p", a.tag ? T("Tag #{n}", { n: a.tag }) : T("No tag linked"), "mut"));
-  const change = (fn, values) => guarded(async () => {
-    check(await sb.rpc(fn, { p_animal: a.id, ...values }));
-    await drawCustomers();
-    say(T("Saved."));
-  });
-  const add = (text, months) => btn(T(text), () => change("admin_pay_animal", { p_months: months }));
-  const less = (text, months) => twoTap(btn(T(text), null, "alt"), () => change("admin_pay_animal", { p_months: months }), "Tap again to remove time");
-  card.append(add("+1 month", 1), add("+1 year", 12), less("-1 month", -1), less("-1 year", -12));
-  const setup = el("div", "", "group");
-  if (a.tag_setup) {
-    setup.append(el("p", T("Tag setup sent. Waiting for the customer.")),
-      btn(T("Withdraw"), () => change("admin_tag_setup", { p_on: false }), "alt"));
-  } else if (paid) {
-    setup.append(btn(T("Send tag setup"), () => change("admin_tag_setup", { p_on: true })));
-    if (a.tag) setup.append(el("p", T("Their current tag stops working when they confirm the new one."), "mut"));
-  } else {
-    setup.append(el("p", T("Add paid time to send tag setup."), "mut"));
-  }
-  card.append(setup);
-  return card;
-}
-
 // ---------- programming page ----------
 async function openProgram(serial) {
   const tag = check(await sb.rpc("admin_tag", { p_serial: serial }))[0];
-  if (!tag) return openView("tags");
+  if (!tag) return openView("sale");
   current = tag;
   say("");
   $("programTitle").textContent = T("Write tag #{n}", { n: tag.serial });
-  $("programWho").textContent = tag.animal ? [tag.animal, tag.email].join(" · ") : T("New tag, not sold yet. Write the number on the package.");
-  $("programReplace").hidden = !(tag.replaces && !tag.written);
+  $("programWho").textContent = T("New tag, not sold yet. Write the number on the package.");
   $("programLink").textContent = linkFor(tag.code);
   $("write").hidden = $("checkGroup").hidden = !hasNfc;
   $("noNfc").hidden = hasNfc;
@@ -155,20 +194,18 @@ $("confirmWritten").onclick = () => guarded(async () => {
   const done = current.serial;
   check(await sb.rpc("admin_confirm_written", { p_serial: done }));
   // go straight to the next tag of a batch, if there is one
-  const next = check(await sb.rpc("admin_tags", { p_filter: "towrite", p_find: "" }))
-    .filter(t => t.serial > done).pop();
+  const next = check(await sb.rpc("admin_sale_tags"))
+    .filter(t => !t.written && t.serial > done).pop();
   if (next) await openProgram(next.serial);
-  else await openView("tags");
+  else await openView("sale");
   say(T("Tag #{n} is ready.", { n: done }));
 });
-$("closeProgram").onclick = () => guarded(() => openView("tags"));
+$("closeProgram").onclick = () => guarded(() => openView("sale"));
 
 // ---------- problem reports ----------
 async function drawReports() {
-  await drawSummary();
-  const list = check(await sb.rpc("admin_issues", { p_open: $("openOnly").checked }));
-  $("issueList").replaceChildren(...list.map(reportCard));
-  if (!list.length) $("issueList").append(el("p", T("None yet."), "mut"));
+  const list = check(await sb.rpc("admin_issues", { p_open: $("openOnly").checked, p_find: $("find").value.trim() }));
+  fill($("issueList"), list.map(reportCard));
 }
 
 function reportCard(i) {
@@ -177,12 +214,8 @@ function reportCard(i) {
   reply.maxLength = 1000; reply.value = i.reply || "";
   const label = el("label", T("Answer (the customer sees it)"));
   label.append(reply);
-  const answer = resolve => guarded(async () => {
-    check(await sb.rpc("admin_answer_issue", { p_id: i.id, p_reply: reply.value, p_resolve: resolve }));
-    await drawReports();
-    say(T("Saved."));
-  });
-  card.append(el("h3", i.owner_name), el("p", [i.email, i.phone, i.tags].filter(Boolean).join(" · "), "mut"),
+  const answer = resolve => change("admin_answer_issue", { p_id: i.id, p_reply: reply.value, p_resolve: resolve });
+  card.append(el("h3", i.owner_name), el("p", [i.email, i.phone, i.animals].filter(Boolean).join(" · "), "mut"),
     el("p", new Date(i.created_at).toLocaleString(LANG) + " · " + T(i.status === "open" ? "Open" : "Solved"), "mut"),
     el("p", i.message), label,
     btn(T("Send and mark solved"), () => answer(true)), btn(T("Send and keep open"), () => answer(false), "alt"));
@@ -193,10 +226,8 @@ function reportCard(i) {
 for (const b of document.querySelectorAll("[data-view]")) {
   b.onclick = () => guarded(() => openView(b.dataset.view));
 }
-$("findAnimalForm").onsubmit = e => { e.preventDefault(); guarded(drawCustomers); };
-$("findForm").onsubmit = e => { e.preventDefault(); guarded(drawTags); };
-$("filter").onchange = () => guarded(drawTags);
-$("openOnly").onchange = () => guarded(drawReports);
+$("findForm").onsubmit = e => { e.preventDefault(); guarded(refresh); };
+for (const id of ["filter", "openOnly"]) $(id).onchange = () => guarded(refresh);
 $("newTag").onclick = () => makeTags(1);
 $("newTags").onclick = () => makeTags(10);
 $("gateConfirm").onclick = () => act(async () => {
@@ -204,4 +235,4 @@ $("gateConfirm").onclick = () => act(async () => {
   say(T("Check your email and press the link on this phone, in this browser."));
 });
 
-guarded(() => openView("tags"));
+guarded(() => openView("customers"));

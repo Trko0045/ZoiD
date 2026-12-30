@@ -8,7 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2027%2025%22%20fill%3D%22%23e8873a%22%3E%3Cellipse%20cx%3D%224.6%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%223.8%22%20transform%3D%22rotate%28-25%204.6%2011%29%22/%3E%3Cellipse%20cx%3D%229.8%22%20cy%3D%225%22%20rx%3D%223%22%20ry%3D%224%22/%3E%3Cellipse%20cx%3D%2217.2%22%20cy%3D%225%22%20rx%3D%223%22%20ry%3D%224%22/%3E%3Cellipse%20cx%3D%2222.4%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%223.8%22%20transform%3D%22rotate%2825%2022.4%2011%29%22/%3E%3Cpath%20d%3D%22M13.5%2011.5c4%200%208%205.2%208%209%200%202.6-2.2%203.2-4%202.7-1.4-.4-2.6-.8-4-.8s-2.6.4-4%20.8c-1.8.5-4-.1-4-2.7%200-3.8%204-9%208-9z%22/%3E%3C/svg%3E">
 <title>ZoiD</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=0.16.0">
+<link rel="stylesheet" href="app.css?v=0.18.0">
 </head>
 <body>
 <header>
@@ -75,8 +75,8 @@
 <h2>Activate your tag</h2>
 <ol>
 <li>Create an account or log in.</li>
-<li>Add your animal.</li>
-<li>Choose the animal and press Activate.</li>
+<li>Add the tag to your account.</li>
+<li>Choose your animal, or add a new one.</li>
 <li>Hold your phone to the tag to test it, then fasten it to the collar.</li>
 </ol>
 <button type="button" data-go="signup">Create account</button>
@@ -87,24 +87,20 @@
 <section id="panel" hidden>
 <div data-view="animals">
 <h2 id="hello"></h2><p class="mut" id="count"></p>
-<div class="card" id="pending" hidden>
-<h2>Activate your tag</h2>
-<div id="pendingChoose"><label>Which animal is the tag for?<select id="pendingAnimal"></select></label>
-<button type="button" id="activateButton">Activate</button>
-<div id="confirmActivate" class="warning" hidden>
-<p><strong id="confirmText"></strong></p>
+<div class="card warning" id="pending" hidden>
+<h2>New tag</h2>
+<p><strong id="pendingText"></strong></p>
 <p>Check that you scanned the correct tag. This can't be undone.</p>
-<button type="button" id="confirmYes">Yes, connect</button>
-<button type="button" class="alt" id="confirmNo">Cancel</button>
-</div></div>
-<p id="pendingAdd">Add your animal below first.</p>
+<button type="button" id="claimYes">Yes, add it</button>
 <button type="button" class="alt" id="pendingSkip">Not now</button>
 </div>
+<div id="newTags"></div>
 <div id="animals"></div>
 <details class="card" id="addBox">
 <summary>Add an animal</summary>
 <form id="animalForm">
-<p class="mut">Name, species, breed, sex, birth date, colour and chip number are locked once saved. To change them you must delete the animal, add it again and reactivate its tag.</p>
+<p class="mut">Name, species, breed, sex, birth date, colour and chip number are locked once saved. To change them you must delete the animal, add it again and link its tag.</p>
+<label id="tagChoice" hidden>Tag for this animal<select name="tag" id="animalTag"></select></label>
 <label>Name<input name="name" required maxlength="60"></label>
 <label>Species<select name="species"><option>Dog</option><option>Cat</option><option>Horse</option><option>Other</option></select></label>
 <label>Breed<input name="breed" maxlength="60"></label>
@@ -118,7 +114,7 @@
 <button>Save animal</button>
 </form>
 </details>
-<div class="card" id="full" hidden><h2>Free limit reached</h2><p class="mut">You can add another animal when each of yours has a paid tag subscription.</p></div>
+<div class="card" id="full" hidden><h2>Another animal?</h2><p class="mut">Each extra animal needs its own ZoiD tag. Buy one and hold your phone to it, or wait for us to add it to your account.</p></div>
 </div>
 
 <div data-view="requests" hidden>
@@ -214,8 +210,8 @@
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="config.js"></script>
-<script src="lang.js?v=0.16.0"></script>
-<script src="common.js?v=0.16.0"></script>
-<script src="app.js?v=0.16.0"></script>
+<script src="lang.js?v=0.18.0"></script>
+<script src="common.js?v=0.18.0"></script>
+<script src="app.js?v=0.18.0"></script>
 </body>
 </html>

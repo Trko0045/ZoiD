@@ -8,7 +8,6 @@ const query = new URLSearchParams(location.search);
 const wantsSignup = location.hash === "#signup";
 const here = location.origin + location.pathname;
 const confirmedPage = appUrl + "?confirmed=1";   // email links come back to the app itself
-const FREE_LIMIT = 1;   // the database enforces this; here it is only for the text on screen
 const POLL_MS = 20000;  // how often an open app looks for new requests
 const PENDING = "zoidActivate";   // code of a scanned tag that is waiting to be activated
 const confirmTarget = query.get("confirm");
@@ -28,15 +27,13 @@ function addMonths(date, n) {
   d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
   return d;
 }
-function subscriptionText(a, tag) {
-  if (!tag) return T(a.tag_setup ? "Your tag setup is ready." : "No tag yet. Bought a ZoiD tag? Hold your phone to it to link it to this animal.");
-  const values = { n: tag.serial };
-  if (!a.paid_until) return T("Tag #{n}: waiting for payment.", values);
+function subscriptionText(a) {
+  if (!a.paid_until) return T("Not subscribed.");
   const now = new Date(), paid = new Date(a.paid_until), normal = addMonths(paid, 1), end = addMonths(paid, 3);
-  if (now < paid) return T("Tag #{n}: subscription paid until {date}.", { ...values, date: day(paid) });
-  if (now < normal) return T("Tag #{n}: subscription ended. The tag works as normal until {date}.", { ...values, date: day(normal) });
-  if (now < end) return T("Tag #{n}: look-up only until {date}. Renew to get pets and alerts back.", { ...values, date: day(end) });
-  return T("Tag #{n}: expired. Renew to use it again.", values);
+  if (now < paid) return T("Subscription paid until {date}.", { date: day(paid) });
+  if (now < normal) return T("Subscription ended. The tag works as normal until {date}.", { date: day(normal) });
+  if (now < end) return T("Look-up only until {date}. Renew to get pets and alerts back.", { date: day(end) });
+  return T("Expired. Renew to use the tag again.");
 }
 const photoUrl = path => sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
 function photo(a) { const i = el("img", "", "pet"); i.src = photoUrl(a.photo_path); i.alt = T("Picture of ") + a.name; return i; }
@@ -70,6 +67,7 @@ async function showTag(code) {
   say(T("Loading..."));
   const status = check(await sb.rpc("tag_status", { p_code: code }));
   if (status === "unclaimed") return startActivation(code);
+  if (status === "reserved") return say(T("This tag belongs to another account."), "err");
   if (status === "waiting") return say(T("This tag is not active yet."), "err");
   if (status === "expired") return say(T("This tag has expired. If it is yours, renew the subscription to use it again."), "err");
   const a = check(await sb.rpc("get_tag", { p_code: code }))[0];
@@ -121,7 +119,7 @@ async function showTag(code) {
   info.textContent = T("The owner has been alerted with your location.");
 }
 
-// ---------- a new tag: log in, pick the animal, activate ----------
+// ---------- a new tag: log in, add it to the account, then choose the animal ----------
 async function startActivation(code) {
   localStorage.setItem(PENDING, code);
   say("");
@@ -131,48 +129,62 @@ async function startActivation(code) {
   await showPanel();
 }
 
-async function drawPending(list) {
-  const code = localStorage.getItem(PENDING), box = $("pending");
-  if (!code || check(await sb.rpc("tag_status", { p_code: code })) !== "unclaimed") {
-    localStorage.removeItem(PENDING);
-    box.hidden = true;
-    return;
-  }
-  const pick = $("pendingAnimal"), chosen = pick.value;
-  pick.replaceChildren(...list.map(a => { const o = el("option", a.name); o.value = a.id; return o; }));
-  if (list.some(a => a.id === chosen)) pick.value = chosen;
-  $("pendingChoose").hidden = !list.length;
-  $("pendingAdd").hidden = !!list.length;
-  box.hidden = false;
+function forgetPending() {
+  localStorage.removeItem(PENDING);
+  $("pending").hidden = true;
 }
 
-function closeConfirm() {
-  $("confirmActivate").hidden = true;
-  $("activateButton").hidden = false;
+// a tag that was scanned but isn't on the account yet
+async function drawPending() {
+  const code = localStorage.getItem(PENDING);
+  if (!code) return forgetPending();
+  const status = check(await sb.rpc("tag_status", { p_code: code }));
+  if (status !== "unclaimed") {
+    if (status === "reserved") say(T("This tag belongs to another account."), "err");
+    return forgetPending();
+  }
+  $("pendingText").textContent = T("You scanned tag #{n}. Add it to your account?", { n: check(await sb.rpc("tag_number", { p_code: code })) });
+  $("pending").hidden = false;
 }
-$("activateButton").onclick = () => act(async () => {
-  const id = $("pendingAnimal").value, name = $("pendingAnimal").selectedOptions[0].textContent;
-  const number = check(await sb.rpc("tag_number", { p_code: localStorage.getItem(PENDING) }));
-  const replaces = check(await sb.from("tags").select("serial").eq("animal_id", id)).length;
-  $("confirmText").textContent = T("Connect tag #{n} to {name}?", { n: number, name })
-    + (replaces ? " " + T("The current tag of {name} stops working.", { name }) : "");
-  $("confirmActivate").hidden = false;
-  $("activateButton").hidden = true;
-});
-$("pendingAnimal").onchange = closeConfirm;
-$("confirmNo").onclick = closeConfirm;
-$("confirmYes").onclick = () => act(async () => {
-  $("confirmYes").disabled = true;
+$("claimYes").onclick = () => act(async () => {
+  $("claimYes").disabled = true;
   try {
-    check(await sb.rpc("activate_tag", { p_code: localStorage.getItem(PENDING), p_animal: $("pendingAnimal").value }));
-    localStorage.removeItem(PENDING);
+    check(await sb.rpc("claim_tag", { p_code: localStorage.getItem(PENDING) }));
+    forgetPending();
     history.replaceState(null, "", here + "#app");
-    closeConfirm();
     await drawAnimals();
-    say(T("Tag activated. Test it by holding your phone to it."));
-  } finally { $("confirmYes").disabled = false; }
+    say(T("The tag is on your account. Now choose the animal."));
+  } finally { $("claimYes").disabled = false; }
 });
-$("pendingSkip").onclick = () => { localStorage.removeItem(PENDING); closeConfirm(); $("pending").hidden = true; };
+$("pendingSkip").onclick = forgetPending;
+
+// after linking: a link without a sticker goes straight on to writing it
+async function linked(animalId, needsWriting) {
+  openRows.add(animalId);
+  await drawAnimals();
+  if (needsWriting) await openSetup(check(await sb.from("animals").select("id, name").eq("id", animalId).single()));
+  else say(T("Tag linked. Test it by holding your phone to it."));
+}
+
+// tags on the account that aren't linked to an animal yet
+function newTagCard(tag, animals) {
+  const card = el("div", "", "card warning");
+  card.append(el("h3", T("You have a new tag: #{n}", { n: tag.serial })));
+  if (animals.length) {
+    const pick = el("select");
+    pick.append(...animals.map(a => { const o = el("option", a.name); o.value = a.id; return o; }));
+    const link = twoTap(btn(T("Link to this animal"), null), async () => {
+      const needsWriting = check(await sb.rpc("link_tag", { p_serial: tag.serial, p_animal: pick.value }));
+      await linked(pick.value, needsWriting);
+    }, "Tap again. This can't be undone.");
+    card.append(labelled("Which animal is the tag for?", pick),
+      el("p", T("An earlier tag of that animal stops working."), "mut"), link,
+      el("p", T("Or add a new animal for this tag below."), "mut"));
+  } else {
+    card.append(el("p", T("Add your animal below and choose this tag.")));
+  }
+  return card;
+}
 
 $("contactForm").onsubmit = async e => {
   e.preventDefault();
@@ -238,6 +250,7 @@ async function showPanel() {
   show("panel");
   openTab(tab);
   await Promise.all([drawAnimals(), drawRequests(false), drawIssues(), drawAdminLink()]);
+  await drawPending();
   clearInterval(timer);
   timer = setInterval(refresh, POLL_MS);
 }
@@ -251,17 +264,28 @@ function refresh() {
 
 async function drawAnimals() {
   const list = check(await sb.from("animals").select("*").order("created_at"));
-  const tags = check(await sb.from("tags").select("serial, animal_id"));
-  $("animals").replaceChildren(...list.map(a => animalCard(a, tags.find(t => t.animal_id === a.id))));
+  const tags = check(await sb.from("tags").select("serial, animal_id, for_animal"));
+  const waiting = check(await sb.from("sub_requests").select("id, animal_id, period"));
+  const unused = tags.filter(t => !t.animal_id && !t.for_animal);
+  $("animals").replaceChildren(...list.map(a => animalCard(a, tags.find(t => t.animal_id === a.id),
+    waiting.find(r => r.animal_id === a.id))));
   if (!list.length) $("animals").append(el("p", T("No animals yet."), "mut"));
-  const unpaid = list.filter(a => !a.paid_until || new Date(a.paid_until) < new Date()).length;
-  const full = me.plan !== "paid" && unpaid >= FREE_LIMIT;
+  $("newTags").replaceChildren(...unused.map(t => newTagCard(t, list)));
+
   const count = T("Animals: {n}", { n: list.length });
   $("count").textContent = count;
   $("planText").textContent = count;
-  $("addBox").hidden = full;
-  $("full").hidden = !full;
-  await drawPending(list);
+
+  // the first animal is free; every further one is created with one of the unused tags
+  const pick = $("animalTag"), chosen = pick.value;
+  const options = unused.map(t => { const o = el("option", "#" + t.serial); o.value = t.serial; return o; });
+  if (!list.length) { const none = el("option", T("No tag")); none.value = ""; options.unshift(none); }
+  pick.replaceChildren(...options);
+  if (options.some(o => o.value === chosen)) pick.value = chosen;
+  $("tagChoice").hidden = !unused.length;
+  const canAdd = !list.length || unused.length > 0;
+  $("addBox").hidden = !canAdd;
+  $("full").hidden = canAdd;
 }
 
 const labelled = (text, input) => { const l = el("label", T(text)); l.append(input); return l; };
@@ -302,7 +326,29 @@ $("setupConfirm").onclick = () => act(async () => {
   say(T("Your tag is ready. Hold your phone to it to test it."));
 });
 
-function animalCard(a, tag) {
+function subscriptionGroup(a, request) {
+  const box = group("Subscription", el("p", subscriptionText(a)));
+  if (request) {
+    box.append(el("p", T(request.period === "year" ? "Request sent for 1 year. We will contact you about payment." : "Request sent for 1 month. We will contact you about payment.")),
+      btn(T("Cancel request"), () => act(async () => {
+        check(await sb.from("sub_requests").delete().eq("id", request.id));
+        await drawAnimals();
+      }), "alt"));
+    return box;
+  }
+  const period = el("select");
+  for (const [value, text] of [["year", "1 year, 120 kr"], ["month", "1 month (price coming)"]]) {
+    const o = el("option", T(text)); o.value = value; period.append(o);
+  }
+  box.append(labelled("Period", period), btn(T("Subscribe"), () => act(async () => {
+    check(await sb.from("sub_requests").insert({ animal_id: a.id, period: period.value }));
+    await drawAnimals();
+    say(T("Request sent. We will contact you about payment."));
+  })));
+  return box;
+}
+
+function animalCard(a, tag, request) {
   const card = el("details", "", "card");
   card.open = openRows.has(a.id);
   card.ontoggle = () => card.open ? openRows.add(a.id) : openRows.delete(a.id);
@@ -349,9 +395,10 @@ function animalCard(a, tag) {
       }))),
     group("Missing", labelled("Missing message", msg),
       btn(T(a.missing ? "Mark as found" : "Report missing"), () => act(() => update({ missing: !a.missing, missing_message: msg.value.trim() })))),
-    group("NFC tag", el("p", subscriptionText(a, tag)),
-      ...(a.tag_setup && new Date(a.paid_until) > new Date() ? [btn(T("Set up your tag"), () => act(() => openSetup(a)))] : []),
-      el("p", T("Tag 50 kr. Subscription 120 kr a year; a monthly price is coming."), "mut")),
+    group("NFC tag",
+      el("p", tag ? T("Tag #{n}", { n: tag.serial }) : T(a.tag_setup ? "Your tag setup is ready." : "No tag yet. Bought a ZoiD tag? Hold your phone to it.")),
+      ...(a.tag_setup ? [btn(T("Set up your tag"), () => act(() => openSetup(a)))] : [])),
+    subscriptionGroup(a, request),
     group("Remove", el("p", T("Needs email confirmation."), "mut"), del));
   return card;
 }
@@ -457,15 +504,18 @@ onSubmit("signupForm", async (f, inputs) => {
   await showPanel();
 });
 onSubmit("animalForm", async (f, inputs) => {
-  const row = { name: f.name, species: f.species, breed: f.breed, sex: f.sex, born: f.born || null,
+  const animal = { name: f.name, species: f.species, breed: f.breed, sex: f.sex, born: f.born || null,
     colour: f.colour, chip: f.chip || null, notes: f.notes, show_phone: inputs.show_phone.checked };
   const file = inputs.photo.files[0];
-  if (file) row.photo_path = await uploadPhoto(file, me.id);
-  const res = await sb.from("animals").insert(row);
-  if (res.error) { await removePhoto(row.photo_path); throw res.error; }
+  if (file) animal.photo_path = await uploadPhoto(file, me.id);
+  const res = await sb.rpc("add_animal", { p_animal: animal, p_tag: f.tag ? Number(f.tag) : null });
+  if (res.error) { await removePhoto(animal.photo_path); throw res.error; }
   $("addBox").open = false;
-  await drawAnimals();
-  say(T("{name} saved.", { name: f.name }));
+  if (f.tag) await linked(res.data.id, res.data.write);
+  else {
+    await drawAnimals();
+    say(T("{name} saved.", { name: f.name }));
+  }
 });
 onSubmit("issueForm", async f => {
   check(await sb.from("issues").insert({ message: f.message }));
@@ -542,5 +592,5 @@ async function start() {
 }
 document.addEventListener("visibilitychange", refresh);   // catch up on return
 addEventListener("hashchange", () => { if (location.hash.startsWith("#t=")) location.reload(); });
-// wait until every script, admin.js included, has loaded
+// wait until every script has loaded
 addEventListener("DOMContentLoaded", () => start().catch(fail));

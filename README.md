@@ -15,7 +15,7 @@ Universal animal ID: a concept demo.
 
 This is a test version. Please use made-up personal details.
 
-Accounts are free with 1 animal. ZoiD tags are 50 kr with a subscription (120 kr a year), switched on by hand for now.
+Accounts are free with 1 animal. Each further animal needs its own ZoiD tag (50 kr). Subscriptions (120 kr a year) are requested in the app and switched on by hand for now.
 After a subscription ends a tag works as normal for 1 month, is look-up only for 2 more, then expires.
 Major account changes are confirmed by email.
 
