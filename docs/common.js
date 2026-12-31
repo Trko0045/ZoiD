@@ -101,6 +101,14 @@ async function act(fn) {
   try { await fn(); } catch (e) { fail(e); }
 }
 
+// A smaller JPEG copy of a chosen picture. Re-encoding also removes photo GPS data.
+async function shrink(file, max) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = el("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, "image/jpeg", 0.75));
+}
+
 // Two taps for anything that can't be undone
 function twoTap(button, fn, again = "Tap again to delete for good") {
   const first = button.textContent;

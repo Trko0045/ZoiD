@@ -11,6 +11,7 @@ const SEARCH = {
   issues: "Name, email, phone, animal, chip number or words in the report"
 };
 let view = "customers";
+const POST_FIELDS = ["postTitle", "postBody", "postLang", "postUrl", "postLinkText", "postEnds"];
 const openRows = new Set();   // animals left open when the list is redrawn
 let me = null, current = null;   // current = the tag on the programming page
 
@@ -35,7 +36,7 @@ async function allowed() {
 const guarded = fn => act(async () => { if (await allowed()) await fn(); });
 
 // ---------- overview ----------
-const DRAW = { customers: drawCustomers, requests: drawSubRequests, sale: drawSaleTags, issues: drawReports };
+const DRAW = { customers: drawCustomers, requests: drawSubRequests, sale: drawSaleTags, issues: drawReports, posts: drawPosts };
 
 async function openView(name) {
   if (name !== view) $("find").value = "";
@@ -44,7 +45,8 @@ async function openView(name) {
   say("");
   for (const v in DRAW) $(v + "View").hidden = v !== name;
   for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-current", String(b.dataset.view === name));
-  $("findLabel").textContent = T(SEARCH[name]);
+  $("findForm").hidden = name === "posts";
+  if (name !== "posts") $("findLabel").textContent = T(SEARCH[name]);
   await refresh();
 }
 
@@ -225,6 +227,114 @@ function reportCard(i) {
     btn(T("Send and mark solved"), () => answer(true)), btn(T("Send and keep open"), () => answer(false), "alt"));
   return card;
 }
+
+// ---------- posts on the home page ----------
+let editing = null;   // the post being changed, or null for a new one
+const pictures = () => sb.storage.from("posts");
+const dateValue = d => d ? new Date(d).toLocaleDateString("sv-SE") : "";   // YYYY-MM-DD for a date field
+
+// What is typed is kept in this browser, so it survives the panel closing
+function keepDraft() {
+  try {
+    localStorage.setItem("zoidDraft", JSON.stringify({ editing, values: POST_FIELDS.map(id => $(id).value) }));
+  } catch {}
+}
+function fillPost(post, values) {
+  editing = post;
+  POST_FIELDS.forEach((id, i) => { $(id).value = values?.[i] || ""; });
+  $("postPicture").value = "";
+  $("postEnds").min = dateValue(Date.now());
+  $("postDrop").checked = false;
+  $("postDropRow").hidden = !post?.picture;
+  $("postHeading").textContent = T(post ? "Change post" : "New post");
+  $("postSave").textContent = T(post ? "Save changes" : "Publish");
+  $("postCancel").hidden = !post;
+}
+function clearPost() {
+  fillPost(null);
+  try { localStorage.removeItem("zoidDraft"); } catch {}
+}
+
+async function drawPosts() {
+  const list = check(await sb.rpc("admin_posts"));
+  fill($("postList"), list.map(postCard));
+  await tidyPictures(list);
+}
+// Posts that delete themselves leave their picture behind: remove pictures no post uses.
+// New files are left alone, another admin may be saving that post right now.
+async function tidyPictures(list) {
+  const used = new Set(list.map(p => p.picture));
+  const spare = check(await pictures().list("", { limit: 1000 }))
+    .filter(f => !used.has(f.name) && Date.now() - new Date(f.created_at) > 36e5).map(f => f.name);
+  if (spare.length) check(await pictures().remove(spare));
+}
+
+function postCard(p) {
+  const card = el("div", "", "card");
+  card.append(el("h3", p.title),
+    el("span", T(p.hidden ? "Hidden" : "Shown"), "badge " + (p.hidden ? "warn" : "good")),
+    el("p", day(p.created_at) + (p.lang ? " · " + p.lang.toUpperCase() : ""), "mut"));
+  if (p.expires_at) card.append(el("p", T("Deleted automatically after {date}", { date: day(p.expires_at) }), "mut"));
+  if (p.picture) {
+    const img = el("img", "", "lost-picture");
+    img.src = pictures().getPublicUrl(p.picture).data.publicUrl; img.alt = "";
+    card.append(img);
+  }
+  const actions = el("div", "", "group");
+  actions.append(
+    btn(T("Change"), () => {
+      fillPost({ id: p.id, picture: p.picture }, [p.title, p.body, p.lang, p.link_url, p.link_text, dateValue(p.expires_at)]);
+      keepDraft();
+      $("postForm").scrollIntoView();
+    }),
+    btn(T(p.hidden ? "Show again" : "Hide"), () => change("admin_hide_post", { p_id: p.id, p_hidden: !p.hidden }), "alt"),
+    twoTap(btn(T("Delete"), null, "danger"), () => guarded(async () => {
+      check(await sb.rpc("admin_delete_post", { p_id: p.id }));
+      if (p.picture) await pictures().remove([p.picture]);
+      if (editing?.id === p.id) clearPost();
+      await refresh();
+      say(T("Deleted."));
+    })));
+  card.append(actions);
+  return card;
+}
+
+$("postForm").oninput = keepDraft;
+$("postCancel").onclick = clearPost;
+$("postForm").onsubmit = e => {
+  e.preventDefault();
+  guarded(async () => {
+    const url = $("postUrl").value.trim(), file = $("postPicture").files[0], old = editing?.picture || null;
+    if (url && !url.startsWith("https://")) return say(T("The link must start with https://"), "err");
+    let picture = $("postDrop").checked ? null : old;
+    const ends = $("postEnds").value;
+    if (ends && ends < dateValue(Date.now())) return say(T("Choose today or a later date."), "err");
+    $("postSave").disabled = true;
+    try {
+      if (file) {
+        picture = crypto.randomUUID() + ".jpg";
+        check(await pictures().upload(picture, await shrink(file, 1200), { contentType: "image/jpeg" }));
+      }
+      const saved = await sb.rpc("admin_save_post", {
+        p_id: editing?.id || null, p_title: $("postTitle").value, p_body: $("postBody").value, p_lang: $("postLang").value,
+        p_link_url: url, p_link_text: $("postLinkText").value, p_picture: picture,
+        p_expires: ends ? new Date(ends + "T23:59:59").toISOString() : null
+      });
+      if (saved.error && file) await pictures().remove([picture]);   // don't keep a picture without a post
+      check(saved);
+      if (old && old !== picture) await pictures().remove([old]);
+      clearPost();
+      await refresh();
+      say(T("Saved."));
+    } finally {
+      $("postSave").disabled = false;
+    }
+  });
+};
+try {
+  const draft = JSON.parse(localStorage.getItem("zoidDraft"));
+  fillPost(draft?.editing || null, draft?.values);
+} catch { fillPost(null); }
 
 // ---------- start ----------
 for (const b of document.querySelectorAll("[data-view]")) {

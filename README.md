@@ -12,6 +12,7 @@ Universal animal ID: a concept demo.
 - The home page shows how many animals are missing right now
 - A public Missing animals page with a counter, messages to owners with or without an account (deleted when the animal is found), categories by type of animal (30 days per report, renewable) and a printable poster with a QR code
 - Problem reports from customers, answered in an admin panel
+- "From ZoiD" posts on the home page, written, hidden or deleted in the admin panel, with an optional automatic delete date
 - Admin panel for customers, subscription requests and ready-made tags
 - One-time tag setup, so customers can write their own NFC tag; the link is shown after they accept the one-time rule and lasts 20 minutes until confirmed
 - English, Danish and Polish

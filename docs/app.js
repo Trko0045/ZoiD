@@ -59,10 +59,7 @@ async function tidyPhotos(uid) {
 
 async function uploadPhoto(file, uid) {
   await tidyPhotos(uid);
-  const bmp = await createImageBitmap(file), k = Math.min(1, 800 / Math.max(bmp.width, bmp.height));
-  const c = el("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);   // re-encoding also removes photo GPS data
-  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.75));
+  const blob = await shrink(file, 800);
   const path = uid + "/" + crypto.randomUUID() + ".jpg";
   check(await sb.storage.from("photos").upload(path, blob, { contentType: "image/jpeg" }));
   return path;

@@ -1,6 +1,15 @@
 # Changelog
 
-## 0.43.0 (2026-12-31)
+## 0.45.0 (2026-12-31)
+- Posts: optional date after which a post is deleted automatically; its picture is removed the next time an admin opens "From ZoiD"
+- Polish: missing-animal texts, the poster heading and the finder messages no longer assume a male animal or person
+- Danish: "Subscribed" in the admin panel now reads "Med abonnement"
+- Admin panel: the "link must start with https" message now shows as an error
+- Database upgrade required
+- "From ZoiD": admins can write posts in the admin panel, with a picture, a link button and web addresses in the text
+- Posts can be changed, hidden, shown again or deleted; a post can be for all languages or one
+- Home page: the posts show in their own section, which stays hidden while there are none
+- Database upgrade required (new posts table and picture bucket)
 - Home page: a box above the questions shows how many animals are missing, or that all are home; it opens the Missing page
 - No database change
 

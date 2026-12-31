@@ -31,18 +31,59 @@ $("lang").onchange = () => {
 };
 
 // ---------- how many animals are missing; the box opens the Missing page ----------
-async function showMissing() {
-  const res = await fetch(ZIO_CONFIG.url + "/rest/v1/rpc/missing_list", {
+async function ask(name) {   // public lists from the database
+  const res = await fetch(ZIO_CONFIG.url + "/rest/v1/rpc/" + name, {
     method: "POST", headers: { apikey: ZIO_CONFIG.key, "Content-Type": "application/json" }, body: "{}"
   });
   if (!res.ok) throw new Error(res.status);
-  const count = (await res.json()).length;
+  return res.json();
+}
+async function showMissing() {
+  const count = (await ask("missing_list")).length;
   $("lostHome").hidden = count > 0;
   $("lostSome").hidden = !count;
   $("lostCount").textContent = HOME.missingNow[n].replace("{n}", count);
   $("lost").hidden = false;
 }
 showMissing().catch(console.error);   // no answer: the box stays hidden
+
+// ---------- "From ZoiD" posts written in the admin panel; hidden while there are none ----------
+// Text is only ever added as text; web addresses in it become links.
+function paragraph(text) {
+  const p = document.createElement("p");
+  text.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)])/).forEach((part, i) => p.append(i % 2 ? link(part, part) : part));
+  return p;
+}
+function link(url, text, cls) {
+  const a = document.createElement("a");
+  a.href = url; a.textContent = text; a.target = "_blank"; a.rel = "noopener noreferrer";
+  if (cls) a.className = cls;
+  return a;
+}
+function postCard(post) {
+  const card = document.createElement("article"), title = document.createElement("h3"), date = document.createElement("p");
+  card.className = "card post";
+  if (post.picture) {
+    const img = document.createElement("img");
+    img.src = ZIO_CONFIG.url + "/storage/v1/object/public/posts/" + encodeURIComponent(post.picture);
+    img.alt = ""; img.loading = "lazy";
+    card.append(img);
+  }
+  title.textContent = post.title;
+  date.className = "mut"; date.textContent = new Date(post.created_at).toLocaleDateString(lang);
+  card.append(title, date, ...post.body.split(/\n\s*\n/).filter(Boolean).map(paragraph));
+  if (post.link_url?.startsWith("https://")) card.append(link(post.link_url, post.link_text || HOME.readMore[n], "button"));
+  return card;
+}
+async function showPosts() {
+  const posts = (await ask("post_list")).filter(p => !p.lang || p.lang === lang);
+  if (!posts.length) return;
+  $("posts").append(...posts.map((p, i) => Object.assign(postCard(p), { hidden: i > 2 })));
+  $("older").hidden = posts.length <= 3;
+  $("older").onclick = () => { for (const c of $("posts").children) c.hidden = false; $("older").hidden = true; };
+  $("from").hidden = $("fromLink").hidden = false;
+}
+showPosts().catch(console.error);
 
 // ---------- animals that play as you scroll, and the wiggling paw ----------
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
