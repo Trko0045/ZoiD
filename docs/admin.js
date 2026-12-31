@@ -239,4 +239,18 @@ $("gateConfirm").onclick = () => act(async () => {
   say(T("Check your email and press the link on this phone, in this browser."));
 });
 
-guarded(() => openView("customers"));
+// Shows how long the panel stays open, and closes it when the time is up
+async function tickAdmin() {
+  const open = !$("admin").hidden || !$("program").hidden;
+  const left = open ? await confirmedSeconds() : 0;
+  $("adminTimer").hidden = !left;
+  const time = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+  $("adminLeft").textContent = T("Admin panel closes in {time}", { time });
+  $("extend").hidden = left > 120;   // offered for the last two minutes
+  if (open && !left) await allowed();   // shows the confirm screen
+}
+setInterval(() => act(tickAdmin), 1000);
+// A new email confirmation starts a new 10 minutes, in this tab too
+$("extend").onclick = () => act(() => sendConfirmLink(me.email, "admin"));
+
+act(async () => { await endIdleLogin(); await guarded(() => openView("customers")); });

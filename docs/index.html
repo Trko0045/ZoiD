@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org https://cdn.jsdelivr.net; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://hcaptcha.com https://*.hcaptcha.com 'self' https://cdn.jsdelivr.net; style-src https://hcaptcha.com https://*.hcaptcha.com 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://*.supabase.co https://tile.openstreetmap.org https://cdn.jsdelivr.net; connect-src https://hcaptcha.com https://*.hcaptcha.com 'self' https://*.supabase.co; base-uri 'none'; form-action 'self'; object-src 'none'; frame-src https://hcaptcha.com https://*.hcaptcha.com">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2027%2025%22%20fill%3D%22%23e8873a%22%3E%3Cellipse%20cx%3D%224.6%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%223.8%22%20transform%3D%22rotate%28-25%204.6%2011%29%22/%3E%3Cellipse%20cx%3D%229.8%22%20cy%3D%225%22%20rx%3D%223%22%20ry%3D%224%22/%3E%3Cellipse%20cx%3D%2217.2%22%20cy%3D%225%22%20rx%3D%223%22%20ry%3D%224%22/%3E%3Cellipse%20cx%3D%2222.4%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%223.8%22%20transform%3D%22rotate%2825%2022.4%2011%29%22/%3E%3Cpath%20d%3D%22M13.5%2011.5c4%200%208%205.2%208%209%200%202.6-2.2%203.2-4%202.7-1.4-.4-2.6-.8-4-.8s-2.6.4-4%20.8c-1.8.5-4-.1-4-2.7%200-3.8%204-9%208-9z%22/%3E%3C/svg%3E">
 <title>ZoiD</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
-<link rel="stylesheet" href="app.css?v=0.22.0">
+<link rel="stylesheet" href="app.css?v=0.26.0">
 </head>
 <body>
 <header>
@@ -26,6 +26,7 @@
 <button>Log in</button>
 <button type="button" class="alt" data-go="signup">Create account</button>
 <button type="button" class="alt" id="forgot">Forgot password?</button>
+<p class="mut captcha-note" hidden><span>Protected by hCaptcha.</span> <a href="https://www.hcaptcha.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a> · <a href="https://www.hcaptcha.com/terms" target="_blank" rel="noopener noreferrer">Terms</a></p>
 </form>
 </section>
 
@@ -45,6 +46,7 @@
 <label><input type="checkbox" required>I agree that these details are stored for this ZoiD test.</label>
 <button>Create account</button>
 <button type="button" class="alt" data-go="login">Back</button>
+<p class="mut captcha-note" hidden><span>Protected by hCaptcha.</span> <a href="https://www.hcaptcha.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a> · <a href="https://www.hcaptcha.com/terms" target="_blank" rel="noopener noreferrer">Terms</a></p>
 </form>
 </section>
 
@@ -99,7 +101,7 @@
 <details class="card" id="addBox">
 <summary>Add an animal</summary>
 <form id="animalForm">
-<p class="mut">Name, species, breed, sex, birth date, colour and chip number are locked once saved. To change them you must delete the animal, add it again and link its tag.</p>
+<p class="mut">Name, species, breed, sex, birth date, colour and chip number are locked once saved. You can add what you left empty later. To change something, you must delete the animal and add it again.</p>
 <label id="tagChoice" hidden>Tag for this animal<select name="tag" id="animalTag"></select></label>
 <label>Name<input name="name" required maxlength="60"></label>
 <label>Species<select name="species"><option>Dog</option><option>Cat</option><option>Horse</option><option>Other</option></select></label>
@@ -114,7 +116,7 @@
 <button>Save animal</button>
 </form>
 </details>
-<div class="card" id="full" hidden><h2>Another animal?</h2><p class="mut">Each extra animal needs its own ZoiD tag. Buy one and hold your phone to it, or wait for us to add it to your account.</p></div>
+<div class="card" id="full" hidden><h2>Another animal?</h2><p class="mut" id="fullText">Each extra animal needs its own ZoiD tag. Buy one and hold your phone to it, or wait for us to add it to your account.</p></div>
 </div>
 
 <div data-view="requests" hidden>
@@ -219,8 +221,8 @@
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="config.js"></script>
-<script src="lang.js?v=0.22.0"></script>
-<script src="common.js?v=0.22.0"></script>
-<script src="app.js?v=0.22.0"></script>
+<script src="lang.js?v=0.26.0"></script>
+<script src="common.js?v=0.26.0"></script>
+<script src="app.js?v=0.26.0"></script>
 </body>
 </html>

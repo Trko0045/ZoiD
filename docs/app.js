@@ -48,7 +48,17 @@ function getPosition() {
   });
 }
 
+// Removes pictures no card uses (a failed save can leave one), so they don't take up the limit
+async function tidyPhotos(uid) {
+  const store = sb.storage.from("photos");
+  const files = check(await store.list(uid, { limit: 100 }));
+  const used = new Set(check(await sb.from("animals").select("photo_path")).map(a => a.photo_path));
+  const spare = files.map(f => uid + "/" + f.name).filter(path => !used.has(path));
+  if (spare.length) check(await store.remove(spare));
+}
+
 async function uploadPhoto(file, uid) {
+  await tidyPhotos(uid);
   const bmp = await createImageBitmap(file), k = Math.min(1, 800 / Math.max(bmp.width, bmp.height));
   const c = el("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);   // re-encoding also removes photo GPS data
@@ -166,19 +176,20 @@ async function linked(animalId, needsWriting) {
 }
 
 // tags on the account that aren't linked to an animal yet
-function newTagCard(tag, animals) {
+// Animals without a tag come first: then only they can be chosen, and no new card can be opened
+function newTagCard(tag, animals, tagless) {
   const card = el("div", "", "card warning");
   card.append(el("h3", T("You have a new tag: #{n}", { n: tag.serial })));
   if (animals.length) {
     const pick = el("select");
-    pick.append(...animals.map(a => { const o = el("option", a.name); o.value = a.id; return o; }));
+    pick.append(...(tagless.length ? tagless : animals).map(a => { const o = el("option", a.name); o.value = a.id; return o; }));
     const link = twoTap(btn(T("Link to this animal"), null), async () => {
       const needsWriting = check(await sb.rpc("link_tag", { p_serial: tag.serial, p_animal: pick.value }));
       await linked(pick.value, needsWriting);
     }, "Tap again. This can't be undone.");
     card.append(labelled("Which animal is the tag for?", pick),
-      el("p", T("An earlier tag of that animal stops working."), "mut"), link,
-      el("p", T("Or add a new animal for this tag below."), "mut"));
+      el("p", T(tagless.length ? "Every animal needs a tag before you can add a new one." : "An earlier tag of that animal stops working."), "mut"), link);
+    if (!tagless.length) card.append(el("p", T("Or add a new animal for this tag below."), "mut"));
   } else {
     card.append(el("p", T("Add your animal below and choose this tag.")));
   }
@@ -270,7 +281,8 @@ async function drawAnimals() {
   $("animals").replaceChildren(...list.map(a => animalCard(a, tags.find(t => t.animal_id === a.id),
     waiting.find(r => r.animal_id === a.id))));
   if (!list.length) $("animals").append(el("p", T("No animals yet."), "mut"));
-  $("newTags").replaceChildren(...unused.map(t => newTagCard(t, list)));
+  const tagless = list.filter(a => !a.tag_setup && !tags.some(t => t.animal_id === a.id));
+  $("newTags").replaceChildren(...unused.map(t => newTagCard(t, list, tagless)));
 
   const count = T("Animals: {n}", { n: list.length });
   $("count").textContent = count;
@@ -283,9 +295,12 @@ async function drawAnimals() {
   pick.replaceChildren(...options);
   if (options.some(o => o.value === chosen)) pick.value = chosen;
   $("tagChoice").hidden = !unused.length;
-  const canAdd = !list.length || unused.length > 0;
+  const canAdd = !list.length || (unused.length > 0 && !tagless.length);
   $("addBox").hidden = !canAdd;
   $("full").hidden = canAdd;
+  $("fullText").textContent = T(tagless.length
+    ? "First give every animal a ZoiD tag. Then a new tag lets you add another animal."
+    : "Each extra animal needs its own ZoiD tag. Buy one and hold your phone to it, or wait for us to add it to your account.");
 }
 
 const labelled = (text, input) => { const l = el("label", T(text)); l.append(input); return l; };
@@ -405,6 +420,9 @@ function animalCard(a, tag, request) {
   if (!tag && !a.tag_setup) card.append(el("p", T("No ZoiD tag on this card yet. Hold your phone to your new tag, then choose this animal. No tag? Buy one from us."), "warning"));
   card.append(el("p", [a.born && T("Born ") + a.born, a.chip && T("Chip ") + a.chip].filter(Boolean).join(" · "), "mut"));
 
+  const extra = missingDetails(a);
+  if (extra) card.append(extra);
+
   const notes = el("textarea"); notes.value = a.notes || ""; notes.maxLength = 300;
   const file = el("input"); file.type = "file"; file.accept = "image/*";
   const phone = el("input"); phone.type = "checkbox"; phone.checked = a.show_phone;
@@ -442,6 +460,43 @@ function animalCard(a, tag, request) {
     subscriptionGroup(a, tag, request),
     group("Remove", el("p", T("Needs email confirmation."), "mut"), del));
   return card;
+}
+
+// Details left empty can be added once. Saved details only change by deleting the animal.
+function missingDetails(a) {
+  const inputs = {};
+  const input = (key, label, type, max) => {
+    const i = el("input"); i.type = type;
+    if (max) i.maxLength = max;
+    inputs[key] = i;
+    return labelled(label, i);
+  };
+  const rows = [];
+  if (!a.breed) rows.push(input("breed", "Breed", "text", 60));
+  if (!a.sex || a.sex === "Unknown") {
+    const pick = el("select");
+    pick.append(...["", "Female", "Male"].map(v => { const o = el("option", T(v || "Unknown")); o.value = v; return o; }));
+    inputs.sex = pick;
+    rows.push(labelled("Sex", pick));
+  }
+  if (!a.born) {
+    rows.push(input("born", "Date of birth", "date"));
+    inputs.born.max = new Date().toISOString().slice(0, 10);
+  }
+  if (!a.colour) rows.push(input("colour", "Colour and markings", "text", 100));
+  if (!a.chip) {
+    rows.push(input("chip", "Chip number (optional, 15 digits)", "text", 20));
+    inputs.chip.inputMode = "numeric";
+  }
+  if (!rows.length) return null;
+  const save = twoTap(btn(T("Add details"), null), async () => {
+    const info = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value.trim()]));
+    if (!Object.values(info).some(Boolean)) return say(T("Fill in at least one field."), "err");
+    check(await sb.rpc("add_missing", { p_animal: a.id, p_info: info }));
+    await drawAnimals();
+    say(T("{name} updated.", { name: a.name }));
+  }, "Tap again. This can't be changed later.");
+  return group("Missing details", el("p", T("You can add these once. After saving they are locked."), "mut"), ...rows, save);
 }
 
 const kind = r => !r.auto ? ": contact request" : r.sighting ? ": scanned while missing" : ": tag scanned";
@@ -527,20 +582,20 @@ const onSubmit = (id, fn) => { $(id).onsubmit = e => { e.preventDefault(); submi
 
 // passwords are read directly, so spaces in them are kept
 onSubmit("loginForm", async (f, inputs) => {
-  check(await sb.auth.signInWithPassword({ email: f.email, password: inputs.password.value }));
+  check(await sb.auth.signInWithPassword({ email: f.email, password: inputs.password.value, options: { captchaToken: await captchaToken() } }));
   await showPanel();
 });
 $("forgot").onclick = () => act(async () => {
   const input = $("loginForm").elements.email;
   if (!input.value || !input.checkValidity()) return say(T("Type your email first."), "err");
   const email = input.value.trim();
-  check(await sb.auth.resetPasswordForEmail(email, { redirectTo: appUrl + "?reset=1" }));
+  check(await sb.auth.resetPasswordForEmail(email, { redirectTo: appUrl + "?reset=1", captchaToken: await captchaToken() }));
   showMail(email, "If this email has an account, we sent a link to choose a new password.");
 });
 onSubmit("signupForm", async (f, inputs) => {
   const data = { ...f }, { email } = f;   // the rest becomes the profile
   delete data.email; delete data.password;
-  const res = check(await sb.auth.signUp({ email, password: inputs.password.value, options: { data, emailRedirectTo: confirmedPage } }));
+  const res = check(await sb.auth.signUp({ email, password: inputs.password.value, options: { data, emailRedirectTo: confirmedPage, captchaToken: await captchaToken() } }));
   if (!res.session) return showMail(email, "We sent you a confirmation link. Press it to finish creating your account.");
   await showPanel();
 });
@@ -612,6 +667,7 @@ for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => openT
 async function start() {
   const m = location.hash.match(/^#t=([0-9a-f]{32})$/);
   if (m) { tagCode = m[1]; return showTag(tagCode); }
+  await endIdleLogin();
   const { data } = await sb.auth.getSession();
   if (location.hash !== "#app") history.replaceState(null, "", here + "#app");   // a reload stays in the app
   if (returned.has("error") || returned.has("error_description")) {

@@ -36,6 +36,7 @@ const ERRORS = {
 };
 function errorText(e) {
   const m = e.message || "";
+  if (/captcha/i.test(m) || e.code === "captcha_failed") return T("The security check did not pass. Try again.");
   if (/ANIMAL_LIMIT/.test(m)) return T("You need a new ZoiD tag to add another animal.");
   if (/CONFIRM_EMAIL_FIRST/.test(m)) return T("Confirm by email first.");
   if (/sending .*email/i.test(m)) return T("We could not send the email. Please try again later.");
@@ -43,6 +44,7 @@ function errorText(e) {
   if (/TAG_NOT_ACTIVE/.test(m)) return T("This tag is not active.");
   if (/LINK_EXPIRED/.test(m)) return T("Time ran out. The link is deleted and anything written with it does not work.");
   if (/NO_SETUP/.test(m)) return T("Tag setup is not open for this animal.");
+  if (/TAGLESS_FIRST/.test(m)) return T("Every animal needs a tag before you can add a new one.");
   if (/NO_TAG/.test(m)) return T("Add a ZoiD tag to this card first.");
   if (/NOT_PAID/.test(m)) return T("Add paid time first.");
   if (/ISSUE_LIMIT/.test(m)) return T("You already have 3 open reports.");
@@ -55,20 +57,65 @@ function errorText(e) {
 const fail = e => say(errorText(e), "err");
 function check({ data, error }) { if (error) throw error; return data; }
 const day = d => new Date(d).toLocaleDateString(LANG);
+// ---------- bot check (hCaptcha) ----------
+// Off until config.js has a captchaKey. There is no checkbox; on the free hCaptcha plan most people get a puzzle.
+let captchaScript;
+function loadCaptcha() {
+  captchaScript ||= new Promise((done, failed) => {
+    window.zoidCaptcha = done;
+    const s = el("script");
+    s.src = "https://js.hcaptcha.com/1/api.js?render=explicit&onload=zoidCaptcha&hl=" + LANG;
+    s.onerror = () => { captchaScript = null; s.remove(); failed(new Error("CAPTCHA_FAILED")); };
+    document.head.append(s);
+  });
+  return captchaScript;
+}
+// A one-time token to send with a sign-in request
+async function captchaToken() {
+  if (!ZIO_CONFIG.captchaKey) return undefined;
+  await loadCaptcha();
+  const box = el("div");
+  document.body.append(box);
+  const id = hcaptcha.render(box, { sitekey: ZIO_CONFIG.captchaKey, size: "invisible" });
+  try { return (await hcaptcha.execute(id, { async: true })).response; }
+  catch { throw new Error("CAPTCHA_FAILED"); }
+  finally { hcaptcha.remove(id); box.remove(); }
+}
+for (const note of document.querySelectorAll(".captcha-note")) note.hidden = !ZIO_CONFIG.captchaKey;
+
 // ---------- email confirmation for major actions ----------
 // The database checks this too. The check here only decides which buttons to offer.
-async function confirmedMinutes() {
+async function confirmedSeconds() {
   const { data } = await sb.auth.getSession();
   if (!data.session) return 0;
   const part = data.session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
   const amr = JSON.parse(atob(part)).amr || [];
   const last = Math.max(0, ...amr.filter(e => e.method === "otp" || e.method === "magiclink").map(e => e.timestamp));
-  return Math.max(0, Math.ceil((last + 600 - Date.now() / 1000) / 60));
+  return Math.max(0, Math.ceil(last + 600 - Date.now() / 1000));
 }
+const confirmedMinutes = async () => Math.ceil(await confirmedSeconds() / 60);
+
+// ---------- automatic log out ----------
+// A login left unused this long is ended on the next visit
+const IDLE_DAYS = 30, SEEN = "zoid_seen";
+const markSeen = () => localStorage.setItem(SEEN, Date.now());
+async function endIdleLogin() {
+  const last = Number(localStorage.getItem(SEEN));
+  const { data } = await sb.auth.getSession();
+  // a fresh email link is a new login, however long ago the last visit was
+  const idle = data.session && last && Date.now() - last > IDLE_DAYS * 864e5 && !await confirmedSeconds();
+  if (idle) await sb.auth.signOut({ scope: "local" });
+  markSeen();
+  return idle;
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) markSeen();
+  else act(async () => { if (await endIdleLogin()) location.reload(); });
+});
 
 // target: which page to come back to ("1" = settings, "admin" = admin panel)
 async function sendConfirmLink(email, target = "1") {
-  check(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: appUrl + "?confirm=" + target } }));
+  check(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: appUrl + "?confirm=" + target, captchaToken: await captchaToken() } }));
   say(T("Check your email and press the link on this phone, in this browser."));
 }
 

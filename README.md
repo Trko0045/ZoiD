@@ -5,7 +5,8 @@ Universal animal ID: a concept demo.
 - Tap an animal's NFC tag to open its profile
 - Owner accounts with verified email
 - ZoiD tags that go on the buyer's account and are linked to an animal
-- One free animal card; each further one needs a tag
+- One free animal card; each further one needs a tag, once every existing card has one
+- Details left empty can be added later; saved details stay locked
 - Subscribe button that sends a request to the admin panel, once the card has a tag
 - Report an animal missing and see where its tag was scanned
 - Problem reports from customers, answered in an admin panel

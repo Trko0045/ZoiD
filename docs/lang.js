@@ -1,6 +1,14 @@
 // Translations. English text is the key, so a missing entry simply stays English.
 const TEXT = {
  "da": {
+  "Name, species, breed, sex, birth date, colour and chip number are locked once saved. You can add what you left empty later. To change something, you must delete the animal and add it again.": "Navn, art, race, køn, fødselsdato, farve og chipnummer låses, når de gemmes. Det, du lod stå tomt, kan du tilføje senere. Skal noget ændres, må du slette dyret og tilføje det igen.",
+  "Every animal needs a tag before you can add a new one.": "Alle dyr skal have et tag, før du kan tilføje et nyt.",
+  "First give every animal a ZoiD tag. Then a new tag lets you add another animal.": "Giv først alle dyr et ZoiD-tag. Derefter kan et nyt tag bruges til at tilføje et dyr mere.",
+  "Missing details": "Manglende oplysninger",
+  "You can add these once. After saving they are locked.": "Du kan tilføje disse én gang. Når de er gemt, er de låst.",
+  "Add details": "Tilføj oplysninger",
+  "Fill in at least one field.": "Udfyld mindst ét felt.",
+  "Tap again. This can't be changed later.": "Tryk igen. Det kan ikke ændres senere.",
   "Time left to confirm: {t}": "Tid tilbage til at bekræfte: {t}",
   "Time ran out. The link is deleted and anything written with it does not work.": "Tiden løb ud. Linket er slettet, og det, der er skrevet med det, virker ikke.",
   "You have 20 minutes to write and confirm. After that the link is deleted.": "Du har 20 minutter til at skrive og bekræfte. Derefter slettes linket.",
@@ -199,6 +207,12 @@ const TEXT = {
   "What is wrong?": "Hvad er der galt?",
   "Send report": "Send melding",
   "Report sent. You will see the answer here.": "Meldingen er sendt. Du kan se svaret her.",
+  "The security check did not pass. Try again.": "Sikkerhedstjekket mislykkedes. Prøv igen.",
+  "Protected by hCaptcha.": "Beskyttet af hCaptcha.",
+  "Privacy": "Privatliv",
+  "Terms": "Vilkår",
+  "Admin panel closes in {time}": "Adminpanelet lukker om {time}",
+  "Extend by 10 minutes": "Forlæng med 10 minutter",
   "You already have 3 open reports.": "Du har allerede 3 åbne meldinger.",
   "Open": "Åben",
   "Solved": "Løst",
@@ -317,9 +331,16 @@ const TEXT = {
   "Tap again to confirm payment": "Tryk igen for at bekræfte betalingen",
   "Dismiss": "Afvis",
   "Tap again to dismiss": "Tryk igen for at afvise",
-  "Name, species, breed, sex, birth date, colour and chip number are locked once saved. To change them you must delete the animal, add it again and link its tag.": "Navn, art, race, køn, fødselsdato, farve og chipnummer låses, når de er gemt. For at ændre dem skal du slette dyret, tilføje det igen og knytte dets tag."
  },
  "pl": {
+  "Name, species, breed, sex, birth date, colour and chip number are locked once saved. You can add what you left empty later. To change something, you must delete the animal and add it again.": "Imię, gatunek, rasa, płeć, data urodzenia, umaszczenie i numer chipa są blokowane po zapisaniu. Puste pola możesz uzupełnić później. Aby coś zmienić, musisz usunąć zwierzę i dodać je ponownie.",
+  "Every animal needs a tag before you can add a new one.": "Każde zwierzę musi mieć tag, zanim dodasz nowe.",
+  "First give every animal a ZoiD tag. Then a new tag lets you add another animal.": "Najpierw przypisz tag ZoiD każdemu zwierzęciu. Potem nowy tag pozwoli dodać kolejne.",
+  "Missing details": "Brakujące dane",
+  "You can add these once. After saving they are locked.": "Możesz je dodać tylko raz. Po zapisaniu są zablokowane.",
+  "Add details": "Dodaj dane",
+  "Fill in at least one field.": "Wypełnij co najmniej jedno pole.",
+  "Tap again. This can't be changed later.": "Naciśnij ponownie. Tego nie można później zmienić.",
   "Time left to confirm: {t}": "Pozostały czas na potwierdzenie: {t}",
   "Time ran out. The link is deleted and anything written with it does not work.": "Czas minął. Link został usunięty i nie działa to, co nim zapisano.",
   "You have 20 minutes to write and confirm. After that the link is deleted.": "Masz 20 minut na zapis i potwierdzenie. Potem link zostanie usunięty.",
@@ -518,6 +539,12 @@ const TEXT = {
   "What is wrong?": "Co nie działa?",
   "Send report": "Wyślij zgłoszenie",
   "Report sent. You will see the answer here.": "Zgłoszenie wysłane. Odpowiedź zobaczysz tutaj.",
+  "The security check did not pass. Try again.": "Weryfikacja nie powiodła się. Spróbuj ponownie.",
+  "Protected by hCaptcha.": "Chronione przez hCaptcha.",
+  "Privacy": "Prywatność",
+  "Terms": "Warunki",
+  "Admin panel closes in {time}": "Panel administratora zamknie się za {time}",
+  "Extend by 10 minutes": "Przedłuż o 10 minut",
   "You already have 3 open reports.": "Masz już 3 otwarte zgłoszenia.",
   "Open": "Otwarte",
   "Solved": "Rozwiązane",
@@ -636,7 +663,6 @@ const TEXT = {
   "Tap again to confirm payment": "Dotknij ponownie, aby potwierdzić płatność",
   "Dismiss": "Odrzuć",
   "Tap again to dismiss": "Dotknij ponownie, aby odrzucić",
-  "Name, species, breed, sex, birth date, colour and chip number are locked once saved. To change them you must delete the animal, add it again and link its tag.": "Imię, gatunek, rasa, płeć, data urodzenia, maść i numer chipa są zablokowane po zapisaniu. Aby je zmienić, usuń zwierzę, dodaj je ponownie i połącz jego tag."
  }
 };
 

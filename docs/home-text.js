@@ -66,6 +66,8 @@ const HOME = {
   later: ["Later", "Senere", "Później"],
   r5: ["Veterinarian database for verified clinics", "Dyrlægedatabase for verificerede klinikker", "Baza weterynaryjna dla zweryfikowanych klinik"],
   r6: ["Automatic card and MobilePay payment", "Automatisk betaling med kort og MobilePay", "Automatyczne płatności kartą i MobilePay"],
+  r7: ["Own tag designs, QR codes and engraved names", "Egne tag-design, QR-koder og graverede navne", "Własne wzory tagów, kody QR i grawerowane imiona"],
+  r8: ["Themed and animated animal cards for subscribers", "Temaer og animerede dyrekort for abonnenter", "Motywy i animowane karty zwierząt dla subskrybentów"],
   faqTitle: ["Questions and answers", "Spørgsmål og svar", "Pytania i odpowiedzi"],
   q1: ["Does the finder need an app?", "Skal finderen have en app?", "Czy znalazca potrzebuje aplikacji?"],
   a1: ["No. A phone with NFC opens the page in its normal browser.", "Nej. En telefon med NFC åbner siden i den almindelige browser.", "Nie. Telefon z NFC otwiera stronę w zwykłej przeglądarce."],

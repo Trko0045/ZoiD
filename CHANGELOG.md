@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.26.0 (2026-12-31)
+- Admin panel: in the last 2 minutes a button lets you confirm by email again for 10 more minutes
+- No database changes since 0.24.0
+
+## 0.25.0 (2026-12-31)
+- A login not used for 30 days is ended
+- Admin panel: a countdown at the bottom shows when it closes, and it closes itself at zero
+- No database changes since 0.24.0
+
+## 0.24.0 (2026-12-31)
+- Pictures: one per animal card (the database refuses more); unused leftovers are removed on the next upload
+- Optional hCaptcha bot check on log in, sign up, forgot password and email confirmation
+- Database upgrade required (run setup.sql again)
+
+## 0.23.0 (2026-12-30)
+- A new tag goes to an animal without one first; new cards open once every animal has a tag
+- Details left empty (breed, sex, birth date, colour, chip number) can be added once
+- Roadmap: custom tags, and themed or animated animal cards for subscribers
+- Database upgrade required (run setup.sql again)
+
 ## 0.22.0 (2026-12-30)
 - A shown tag link must be confirmed within 20 minutes, with a countdown on the setup screen
 - An unconfirmed link is then deleted; a bought tag stays on the account with a new link

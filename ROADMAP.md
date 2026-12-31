@@ -11,6 +11,10 @@
 - QR code with the same link printed on the tag
 - Engraved names
 
+## Planned: custom animal cards (for subscribers)
+- The card an animal is shown on can be customised
+- Many options to pick from: themed designs and fun animated ones
+
 ## Ideas to decide on
 - Daily maximum for pets per animal
 - Push or email alerts when a tag is scanned
