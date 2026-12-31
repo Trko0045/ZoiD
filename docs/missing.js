@@ -1,5 +1,5 @@
 "use strict";
-// The public Missing page. No login: it only reads the public list and sends messages to owners.
+// The public Missing page. No login needed. Someone logged in to the app sends with their account details.
 if (window.top !== window.self) { document.documentElement.replaceChildren(); throw new Error("framed"); }
 
 const $ = id => document.getElementById(id);
@@ -9,9 +9,25 @@ function say(text, kind = "ok") {
   box.textContent = text || ""; box.className = kind; box.hidden = !text;
   if (text) scrollTo(0, 0);
 }
-async function rpc(name, values = {}) {
+// Logged in: the same login the app keeps. One left unused for 30 days does not count (see common.js).
+const sb = supabase.createClient(ZIO_CONFIG.url, ZIO_CONFIG.key);
+let account = null;   // { name, phone, email } when logged in
+async function session() {
+  const last = Number(localStorage.getItem("zoid_seen"));
+  if (last && Date.now() - last > 30 * 864e5) return null;
+  return (await sb.auth.getSession()).data.session;
+}
+async function loadAccount() {
+  const s = await session();
+  if (!s?.user.email) return;
+  const { data } = await sb.from("profiles").select("full_name, phone").eq("id", s.user.id).maybeSingle();
+  if (data) account = { name: data.full_name, phone: data.phone, email: s.user.email };
+}
+async function rpc(name, values = {}, token) {
+  const headers = { apikey: ZIO_CONFIG.key, "Content-Type": "application/json" };
+  if (token) headers.Authorization = "Bearer " + token;
   const res = await fetch(ZIO_CONFIG.url + "/rest/v1/rpc/" + name, {
-    method: "POST", headers: { apikey: ZIO_CONFIG.key, "Content-Type": "application/json" }, body: JSON.stringify(values)
+    method: "POST", headers, body: JSON.stringify(values)
   });
   const text = await res.text(), data = text ? JSON.parse(text) : null;
   if (!res.ok) throw new Error(data?.message || res.status);
@@ -59,16 +75,21 @@ function messageForm(a) {
   sendPlace.type = "checkbox";
   const label = (text, input) => { const l = el("label", T(text)); l.append(input); return l; };
   const share = el("label"); share.append(sendPlace, T("Send my current location to the owner"));
-  form.append(label("Message", message), label("Your email", email), label("Your phone number", phone), share,
-    el("p", T("Your email and phone go only to this owner and are deleted after 30 days."), "mut"), send);
+  // logged in: the owner gets the account's details, so there is nothing to type
+  const who = account
+    ? [el("p", T("The owner will see: {info}", { info: [account.name, account.phone, account.email].join(", ") }), "mut")]
+    : [label("Your email", email), label("Your phone number", phone),
+      el("p", T("Your email and phone go only to this owner. They are deleted when the animal is found, at the latest after 30 days."), "mut")];
+  form.append(label("Message", message), ...who, share, send);
   form.onsubmit = async e => {
     e.preventDefault();
     send.disabled = true;
     try {
       const where = sendPlace.checked ? await getPosition() : {};
       const p_captcha = await captchaToken();
-      await rpc("seen_missing", { p_animal: a.id, p_message: message.value.trim(),
-        p_email: email.value.trim(), p_phone: phone.value.trim(), p_captcha, ...where });
+      const signedIn = account && await session();
+      await rpc("seen_missing", { p_animal: a.id, p_message: message.value.trim(), p_captcha, ...where,
+        p_email: account ? null : email.value.trim(), p_phone: account ? null : phone.value.trim() }, signedIn?.access_token);
       form.replaceWith(el("p", T("Thank you. The owner can see your message.")));
     } catch (err) { send.disabled = false; problem(err); }
   };
@@ -111,7 +132,8 @@ function showKinds(list) {
 
 // A poster's code names one animal: it goes first
 const wanted = location.hash.slice(1);
-rpc("missing_list").then(list => {
+// a login that can't be read just means sending as a visitor
+Promise.all([rpc("missing_list"), loadAccount().catch(console.error)]).then(([list]) => {
   list.sort((a, b) => (b.id === wanted) - (a.id === wanted));
   if (wanted && !list.some(a => a.id === wanted)) say(T("This animal is no longer reported missing."));
   $("allHome").hidden = !!list.length;

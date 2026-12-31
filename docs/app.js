@@ -282,7 +282,6 @@ async function drawAnimals() {
   $("animals").replaceChildren(...list.map(a => animalCard(a, tags.find(t => t.animal_id === a.id),
     waiting.find(r => r.animal_id === a.id))));
   if (!list.length) $("animals").append(el("p", T("No animals yet."), "mut"));
-  $("animals").prepend(...list.map(stillMissingCard).filter(Boolean));
   const tagless = list.filter(a => !a.tag_setup && !tags.some(t => t.animal_id === a.id));
   $("newTags").replaceChildren(...unused.map(t => newTagCard(t, list, tagless)));
 
@@ -406,7 +405,7 @@ function subscriptionGroup(a, tag, request) {
 
 function animalCard(a, tag, request) {
   const card = el("details", "", "card");
-  card.open = openRows.has(a.id);
+  card.open = openRows.has(a.id) || reportEnding(a);
   card.ontoggle = () => card.open ? openRows.add(a.id) : openRows.delete(a.id);
   const top = el("summary");
   const thumb = a.photo_path ? photo(a) : el("span", "\u{1F43E}");
@@ -415,12 +414,15 @@ function animalCard(a, tag, request) {
   title.append(el("strong", a.name), el("span", describe(a), "mut"));
   if (!tag) title.append(el("span", T("No tag yet"), "mut"));
   if (a.missing) title.append(el("span", T("Reported missing"), "missing"));
+  if (reportEnding(a)) title.append(el("span", T("Still missing?"), "missing"));
   title.append(el("span", "\u2764\uFE0F " + (a.pets || 0), "pets"));
   top.append(thumb, title);
   card.append(top);
   if (a.photo_path) card.append(photo(a));
-  if (!tag && !a.tag_setup) card.append(el("p", T("No ZoiD tag on this card yet. Hold your phone to your new tag, then choose this animal. No tag? Buy one from us."), "warning"));
+  if (!a.missing && !tag && !a.tag_setup) card.append(el("p", T("No ZoiD tag on this card yet. Hold your phone to your new tag, then choose this animal. No tag? Buy one from us."), "warning"));
   card.append(el("p", [a.born && T("Born ") + a.born, a.chip && T("Chip ") + a.chip].filter(Boolean).join(" · "), "mut"));
+  // while missing, the card only offers what finding the animal needs
+  if (a.missing) { card.append(missingGroup(a)); return card; }
 
   const extra = missingDetails(a);
   if (extra) card.append(extra);
@@ -433,7 +435,6 @@ function animalCard(a, tag, request) {
 
   const onList = el("input"); onList.type = "checkbox"; onList.checked = a.missing_phone;
   const publicPhone = el("label"); publicPhone.append(onList, T("Show my phone number on the Missing page and poster"));
-  onList.onchange = () => { if (a.missing) act(() => update({ missing_phone: onList.checked })); };
 
   // the Missing page and poster use the saved picture; without one, ask for it here
   const lostFile = el("input"); lostFile.type = "file"; lostFile.accept = "image/*";
@@ -443,12 +444,6 @@ function animalCard(a, tag, request) {
     const small = photo(a); small.className = "lost-picture";
     lostPicture.append(small, el("p", T("This picture is used on the Missing page and poster."), "mut"));
   } else lostPicture = labelled("Add a picture for the Missing page and poster", lostFile);
-
-  const update = async changes => {
-    check(await sb.from("animals").update(changes).eq("id", a.id));
-    await drawAnimals();
-    say(T("{name} updated.", { name: a.name }));
-  };
 
   const del = twoTap(btn(T("Delete animal"), null, "danger"), async () => {
     if (await needConfirm()) return;
@@ -464,19 +459,17 @@ function animalCard(a, tag, request) {
       btn(T("Save changes"), () => act(async () => {
         const changes = { notes: notes.value.trim(), show_phone: phone.checked };
         if (file.files[0]) changes.photo_path = await uploadPhoto(file.files[0], a.owner);
-        await update(changes);
+        await updateAnimal(a, changes);
         if (changes.photo_path) await removePhoto(a.photo_path);
       }))),
     group("Missing", lostPicture, labelled("Missing message", msg),
       publicPhone, el("p", T("Reporting missing puts the name, picture and your message on the public Missing page for 30 days. We ask you after 25 days."), "mut"),
-      btn(T(a.missing ? "Mark as found" : "Report missing"), () => act(async () => {
-        const missing = !a.missing;
-        const changes = { missing, missing_message: msg.value.trim(), missing_phone: onList.checked };
-        if (missing && lostFile.files[0]) changes.photo_path = await uploadPhoto(lostFile.files[0], a.owner);
-        await update(changes);
-        if (missing) openPoster({ ...a, ...changes, missing_since: new Date().toISOString() });
-      })),
-      ...(a.missing ? [btn(T("Missing poster"), () => openPoster(a), "alt")] : [])),
+      btn(T("Report missing"), () => act(async () => {
+        const changes = { missing: true, missing_message: msg.value.trim(), missing_phone: onList.checked };
+        if (lostFile.files[0]) changes.photo_path = await uploadPhoto(lostFile.files[0], a.owner);
+        await updateAnimal(a, changes);
+        openPoster({ ...a, ...changes, missing_since: new Date().toISOString() });
+      }))),
     group("NFC tag",
       el("p", tag ? T("Tag #{n}", { n: tag.serial }) : T(a.tag_setup ? "Your tag setup is ready." : "No tag yet")),
       ...(a.tag_setup ? [btn(T("Set up your tag"), () => openSetup(a))] : [])),
@@ -485,26 +478,42 @@ function animalCard(a, tag, request) {
   return card;
 }
 
-// ---------- missing animals: the 30-day question and the poster ----------
+// ---------- missing animals: the card, the 30-day question and the poster ----------
 const ASK_AFTER = 25, LISTED_DAYS = 30;
-function stillMissingCard(a) {
-  const days = a.missing_since ? (Date.now() - new Date(a.missing_since)) / 864e5 : null;
-  if (!a.missing || (days !== null && days < ASK_AFTER)) return null;
-  const card = el("div", "", "card warning");
-  card.append(el("h3", T("Is {name} still missing?", { name: a.name })),
+const daysMissing = a => a.missing_since ? (Date.now() - new Date(a.missing_since)) / 864e5 : null;
+// Time to ask: the last days of a report, or one that was never confirmed
+const reportEnding = a => a.missing && (daysMissing(a) === null || daysMissing(a) >= ASK_AFTER);
+async function updateAnimal(a, changes) {
+  check(await sb.from("animals").update(changes).eq("id", a.id));
+  await drawAnimals();
+  say(T("{name} updated.", { name: a.name }));
+}
+function missingGroup(a) {
+  const box = group("Missing");
+  if (a.missing_message) box.append(el("p", a.missing_message));
+  if (a.missing_since) box.append(el("p", T("Missing since {date}", { date: day(a.missing_since) }), "mut"));
+  if (reportEnding(a)) box.append(stillMissing(a));
+  // two taps: finding the animal also deletes the report's messages
+  const found = twoTap(btn(T("Mark as found"), null), async () => {
+    await updateAnimal(a, { missing: false });
+    await drawRequests(false);
+  }, "Tap again: found, delete the messages");
+  box.append(found,
+    btn(T("Missing poster"), () => openPoster(a), "alt"),
+    el("p", T("Mark as found to change this card again. Messages about this report are then deleted."), "mut"));
+  return box;
+}
+function stillMissing(a) {
+  const days = daysMissing(a), box = el("div", "", "warning");
+  box.append(el("h3", T("Is {name} still missing?", { name: a.name })),
     el("p", days === null ? T("Confirm to put {name} on the public Missing page.", { name: a.name })
       : T("Without an answer the report is removed in {n} days.", { n: Math.max(1, Math.ceil(LISTED_DAYS - days)) })),
-    btn(T("Yes, still missing"), () => act(async () => {
+    btn(T("Extend missing report"), () => act(async () => {
       check(await sb.rpc("still_missing", { p_animal: a.id }));
       await drawAnimals();
       say(T("{name} updated.", { name: a.name }));
-    })),
-    btn(T("Found"), () => act(async () => {
-      check(await sb.from("animals").update({ missing: false }).eq("id", a.id));
-      await drawAnimals();
-      say(T("{name} updated.", { name: a.name }));
-    }), "alt"));
-  return card;
+    })));
+  return box;
 }
 
 // A QR code with the paw in the middle. Level H still scans with the middle covered.
