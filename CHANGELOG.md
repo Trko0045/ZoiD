@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.34.0 (2026-12-31)
+- Missing page: a message needs the finder's email and phone number (no account is made; deleted with the message after 30 days)
+- Missing page: security check (hCaptcha), verified by the database
+- Database upgrade required (run setup.sql again), then save the hCaptcha secret in Supabase Vault (see SETUP.txt)
+
+## 0.33.0 (2026-12-31)
+- Missing page: visitors can write to the owner in the app, as on a scanned tag (message, phone or email, location), also when the number is shown
+- Database upgrade required (run setup.sql again)
+
 ## 0.32.0 (2026-12-31)
 - Missing page: one "I have seen it" button; it shows the owner's number if they share it, otherwise a message through the app
 - No database changes since 0.27.0

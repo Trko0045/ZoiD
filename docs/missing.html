@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data: https://*.supabase.co; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://hcaptcha.com https://*.hcaptcha.com; style-src 'self' 'unsafe-inline' https://hcaptcha.com https://*.hcaptcha.com; frame-src https://hcaptcha.com https://*.hcaptcha.com; img-src data: https://*.supabase.co; connect-src https://*.supabase.co https://hcaptcha.com https://*.hcaptcha.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2027%2025%22%20fill%3D%22%23e8873a%22%3E%3Cellipse%20cx%3D%224.6%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%223.8%22%20transform%3D%22rotate%28-25%204.6%2011%29%22/%3E%3Cellipse%20cx%3D%229.8%22%20cy%3D%225%22%20rx%3D%223%22%20ry%3D%224%22/%3E%3Cellipse%20cx%3D%2217.2%22%20cy%3D%225%22%20rx%3D%223%22%20ry%3D%224%22/%3E%3Cellipse%20cx%3D%2222.4%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%223.8%22%20transform%3D%22rotate%2825%2022.4%2011%29%22/%3E%3Cpath%20d%3D%22M13.5%2011.5c4%200%208%205.2%208%209%200%202.6-2.2%203.2-4%202.7-1.4-.4-2.6-.8-4-.8s-2.6.4-4%20.8c-1.8.5-4-.1-4-2.7%200-3.8%204-9%208-9z%22/%3E%3C/svg%3E">
 <title>ZoiD</title>
-<link rel="stylesheet" href="app.css?v=0.32.0">
+<link rel="stylesheet" href="app.css?v=0.34.0">
 </head>
 <body>
 <header>
@@ -18,6 +18,7 @@
 <p id="status" role="status" hidden></p>
 <section id="missing">
 <h2>Missing animals</h2>
+<p class="mut captcha-note" hidden><span>Protected by hCaptcha.</span> <a href="https://www.hcaptcha.com/privacy" target="_blank" rel="noopener noreferrer">Privacy</a> · <a href="https://www.hcaptcha.com/terms" target="_blank" rel="noopener noreferrer">Terms</a></p>
 <p class="mut">Seen one of them? Tell the owner. If it wears a ZoiD tag, tap the tag with your phone.</p>
 <div id="allHome" class="card center" hidden>
 <div class="meadowRow" aria-hidden="true">
@@ -35,7 +36,8 @@
 </section>
 <p><a href="home.html">Back to the front page</a></p>
 <script src="config.js"></script>
-<script src="lang.js?v=0.32.0"></script>
-<script src="missing.js?v=0.32.0"></script>
+<script src="lang.js?v=0.34.0"></script>
+<script src="captcha.js?v=0.34.0"></script>
+<script src="missing.js?v=0.34.0"></script>
 </body>
 </html>

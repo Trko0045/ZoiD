@@ -21,13 +21,15 @@ function problem(e) {
   console.error(e);
   say(T(/WAIT/.test(e.message) ? "Please wait a couple of minutes before sending again."
     : /Too many requests/.test(e.message) ? "Too many requests, try again later"
+      : /CAPTCHA/.test(e.message) ? "The security check did not pass. Try again."
+      : /BAD_CONTACT/.test(e.message) ? "Check your email address and phone number."
       : "Something went wrong. Please try again."), "err");
 }
 
-// One button. It opens the way the owner chose: their phone number, or else a message through the app
+// One button. It opens a message to the owner, like on a scanned tag, plus their number if they share it
 function seenIt(a) {
   const box = el("details", "", "group contact");
-  box.append(el("summary", T("I have seen it"), "button"), ...(a.phone ? phoneLinks(a.phone) : [messageForm(a)]));
+  box.append(el("summary", T("I have seen it"), "button"), ...(a.phone ? phoneLinks(a.phone) : []), messageForm(a));
   return box;
 }
 function phoneLinks(phone) {
@@ -37,18 +39,36 @@ function phoneLinks(phone) {
   text.href = "sms:" + number;
   return [call, text];
 }
+// The phone's position, or an empty object if refused or unavailable
+function getPosition() {
+  return new Promise(done => {
+    if (!navigator.geolocation) return done({});
+    navigator.geolocation.getCurrentPosition(
+      p => done({ p_lat: p.coords.latitude, p_lng: p.coords.longitude, p_accuracy: p.coords.accuracy }),
+      () => done({}), { enableHighAccuracy: true, timeout: 15000 });
+  });
+}
 function messageForm(a) {
-  const form = el("form"), message = el("textarea"), send = el("button", T("Send to the owner"));
+  const form = el("form"), message = el("textarea"), email = el("input"), phone = el("input");
+  const location = el("input"), send = el("button", T("Send"));
   message.required = true; message.maxLength = 500;
-  message.placeholder = T("Where did you see it? Add your number if the owner may call you.");
-  const label = el("label", T("Message to the owner"));
-  label.append(message);
-  form.append(label, send);
+  message.value = T("I have seen {name}.", { name: a.name });
+  email.type = "email"; email.required = true; email.maxLength = 60; email.autocomplete = "email";
+  phone.type = "tel"; phone.required = true; phone.maxLength = 30; phone.autocomplete = "tel";
+  phone.pattern = "[0-9+\\(\\) \\-]{6,30}";
+  location.type = "checkbox";
+  const label = (text, input) => { const l = el("label", T(text)); l.append(input); return l; };
+  const share = el("label"); share.append(location, T("Send my current location to the owner"));
+  form.append(label("Message", message), label("Your email", email), label("Your phone number", phone), share,
+    el("p", T("Your email and phone go only to this owner and are deleted after 30 days."), "mut"), send);
   form.onsubmit = async e => {
     e.preventDefault();
     send.disabled = true;
     try {
-      await rpc("seen_missing", { p_animal: a.id, p_message: message.value.trim() });
+      const where = location.checked ? await getPosition() : {};
+      const p_captcha = await captchaToken();
+      await rpc("seen_missing", { p_animal: a.id, p_message: message.value.trim(),
+        p_email: email.value.trim(), p_phone: phone.value.trim(), p_captcha, ...where });
       form.replaceWith(el("p", T("Thank you. The owner can see your message.")));
     } catch (err) { send.disabled = false; problem(err); }
   };
