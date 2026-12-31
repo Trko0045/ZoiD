@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.41.0 (2026-12-31)
+- Security: internal database functions (including the captcha check) can no longer be called by logged-in users
+- Missing page: a clear message if the animal was found while you were writing
+- Home page: news and a question about writing to owners without an account; setup notes brought up to date
+- Database upgrade required
+- One account per phone number, checked by the database (one per email was already the case)
+- Database upgrade required 
+
+## 0.39.0 (2026-12-31)
+- Reporting missing goes back to the animal card; the poster only opens from the card's "Missing poster" button
+- No database change
+
+## 0.38.0 (2026-12-31)
+- "Report missing" is one button on the animal card; it opens a form that first asks if you have looked everywhere
+- No database change
+
+## 0.37.0 (2026-12-31)
+- Marking an animal as found deletes the messages and scans from that missing report (two taps)
+- Database upgrade required
+
+## 0.36.0 (2026-12-31)
+- Missing page: logged-in users send with their account details, no typing (one message a minute per account)
+- A missing animal's card only offers "Mark as found" and the poster
+- "Still missing?" with "Extend missing report" now shows on the animal's card
+- Database upgrade required
+
 ## 0.35.0 (2026-12-31)
 - Missing page: a sad cat with a count while animals are missing
 - Small code tidy-up in missing.js
@@ -8,11 +34,11 @@
 ## 0.34.0 (2026-12-31)
 - Missing page: a message needs the finder's email and phone number (no account is made; deleted with the message after 30 days)
 - Missing page: security check (hCaptcha), verified by the database
-- Database upgrade required (run setup.sql again), then save the hCaptcha secret in Supabase Vault (see SETUP.txt)
+- Database upgrade required, then save the hCaptcha secret in Supabase Vault (see SETUP.txt)
 
 ## 0.33.0 (2026-12-31)
 - Missing page: visitors can write to the owner in the app, as on a scanned tag (message, phone or email, location), also when the number is shown
-- Database upgrade required (run setup.sql again)
+- Database upgrade required
 
 ## 0.32.0 (2026-12-31)
 - Missing page: one "I have seen it" button; it shows the owner's number if they share it, otherwise a message through the app
@@ -41,7 +67,7 @@
 - A missing report lasts 30 days; the app asks after 25 days; the animal card is never deleted
 - Printable missing poster from the animal card
 - Two birds on the front page that fly while you scroll and sit on the boxes when you stop
-- Database upgrade required (run setup.sql again)
+- Database upgrade required
 
 ## 0.26.0 (2026-12-31)
 - Admin panel: in the last 2 minutes a button lets you confirm by email again for 10 more minutes
@@ -55,18 +81,18 @@
 ## 0.24.0 (2026-12-31)
 - Pictures: one per animal card (the database refuses more); unused leftovers are removed on the next upload
 - Optional hCaptcha bot check on log in, sign up, forgot password and email confirmation
-- Database upgrade required (run setup.sql again)
+- Database upgrade required
 
 ## 0.23.0 (2026-12-30)
 - A new tag goes to an animal without one first; new cards open once every animal has a tag
 - Details left empty (breed, sex, birth date, colour, chip number) can be added once
 - Roadmap: custom tags, and themed or animated animal cards for subscribers
-- Database upgrade required (run setup.sql again)
+- Database upgrade required
 
 ## 0.22.0 (2026-12-30)
 - A shown tag link must be confirmed within 20 minutes, with a countdown on the setup screen
 - An unconfirmed link is then deleted; a bought tag stays on the account with a new link
-- Database upgrade required (run setup.sql again)
+- Database upgrade required
 
 ## 0.21.0 (2026-12-30)
 - Tag setup: the link and the write buttons appear only after accepting that it can be done once
@@ -76,7 +102,7 @@
 - A card without a ZoiD tag now asks for one, and no longer says that a tag has expired
 - Subscriptions, payments and new tag links only work on a card that has a tag (checked by the database)
 - One-off script for customers who never got a physical tag (remove-unsent-tags.sql)
-- Database upgrade required (run setup.sql again)
+- Database upgrade required
 
 ## 0.19.0 (2026-12-30)
 - Writing a tag with an iPhone: step-by-step instructions for the NFC Tools app, for customers and admins
@@ -92,7 +118,7 @@
 - Subscribe button on each animal card sends a request to the admin panel
 - Admin panel: subscription requests, and add or take back a customer's tag
 - Removed the unlimited "paid" account setting
-- Database upgrade required (run setup.sql again)
+- Database upgrade required
 
 ## 0.17.0 (2026-12-30)
 - Admin panel simplified: customers with their animals underneath, one search box on every tab
@@ -100,13 +126,13 @@
 - A customer's tag is changed only by sending a tag setup to their animal card
 - Admins can no longer see or rewrite customers' tag links
 - Writing tags is only for blank tags to sell
-- Database upgrade required (run setup.sql again)
+- Database upgrade required
 
 ## 0.16.0 (2026-12-30)
 - Admin panel: new "Customer animals" view to record payments on an animal and send it a tag setup
 - Customers with a paid animal can write their own tag from the animal card, once; old tags can be reused
 - Clearer instructions on the animal card for linking a bought tag
-- Database upgrade required (run setup.sql again)
+- Database upgrade required
 
 ## 0.15.0 (2026-12-30)
 - New admin panel: customers' subscriptions, search and filters, record payments, answer problem reports

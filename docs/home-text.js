@@ -2,6 +2,10 @@
 // All texts on the home page. Each entry is [English, Danish, Polish].
 // To publish news or an announcement, add an entry to NEWS (newest first).
 const NEWS = [
+  { title: ["Write to the owner without an account", "Skriv til ejeren uden konto", "Napisz do właściciela bez konta"],
+    text: ["On the Missing animals page you can now send the owner a message. An account is not needed.",
+      "På siden med savnede dyr kan du nu sende ejeren en besked. Du behøver ikke en konto.",
+      "Na stronie zaginionych zwierząt możesz teraz wysłać wiadomość do właściciela. Konto nie jest potrzebne."] },
   { title: ["Missing animals page", "Side med savnede dyr", "Strona zaginionych zwierząt"],
     text: ["Animals reported missing have their own page, and you can print a poster from the animal card.",
       "Dyr, der meldes savnet, har deres egen side, og du kan udskrive en plakat fra dyrets kort.",
@@ -92,5 +96,9 @@ const HOME = {
   a8: ["Yes. A ready-made tag only needs to be scanned. A blank tag is written with the free NFC Tools app, and the setup page shows you the steps.",
     "Ja. Et færdigt tag skal bare scannes. Et tomt tag skrives med den gratis app NFC Tools, og opsætningssiden viser trinene.",
     "Tak. Gotowy tag wystarczy zeskanować. Pusty tag zapisuje się darmową aplikacją NFC Tools, a strona ustawiania pokazuje kroki."],
+  q9: ["I saw a missing animal. Do I need an account?", "Jeg har set et savnet dyr. Skal jeg have en konto?", "Widziałem zaginione zwierzę. Czy potrzebuję konta?"],
+  a9: ["No. Press I have seen it on the Missing animals page. Leave your email and phone number so the owner can answer you. You can also send your location.",
+    "Nej. Tryk på Jeg har set det på siden med savnede dyr. Skriv din e-mail og dit telefonnummer, så ejeren kan svare dig. Du kan også sende din placering.",
+    "Nie. Naciśnij „Widziałem je” na stronie zaginionych zwierząt. Podaj e-mail i numer telefonu, aby właściciel mógł odpowiedzieć. Możesz też wysłać swoją lokalizację."],
   top: ["Back to top", "Til toppen", "Na górę"]
 };

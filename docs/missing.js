@@ -39,6 +39,7 @@ function problem(e) {
     : /Too many requests/.test(e.message) ? "Too many requests, try again later"
       : /CAPTCHA/.test(e.message) ? "The security check did not pass. Try again."
         : /BAD_CONTACT/.test(e.message) ? "Check your email address and phone number."
+          : /NOT_MISSING/.test(e.message) ? "This animal is no longer reported missing."
           : "Something went wrong. Please try again."), "err");
 }
 

@@ -37,6 +37,8 @@ const ERRORS = {
 function errorText(e) {
   const m = e.message || "";
   if (/captcha/i.test(m) || e.code === "captcha_failed") return T("The security check did not pass. Try again.");
+  // a sign-up stopped by the database (phone already used) only says "Database error"
+  if (/PHONE_TAKEN|Database error saving new user/i.test(m)) return T("This phone number may already have an account. Log in or use Forgot password.");
   if (/ANIMAL_LIMIT/.test(m)) return T("You need a new ZoiD tag to add another animal.");
   if (/CONFIRM_EMAIL_FIRST/.test(m)) return T("Confirm by email first.");
   if (/sending .*email/i.test(m)) return T("We could not send the email. Please try again later.");
