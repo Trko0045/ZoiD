@@ -78,9 +78,20 @@ function postCard(post) {
 async function showPosts() {
   const posts = (await ask("post_list")).filter(p => !p.lang || p.lang === lang);
   if (!posts.length) return;
-  $("posts").append(...posts.map((p, i) => Object.assign(postCard(p), { hidden: i > 2 })));
-  $("older").hidden = posts.length <= 3;
-  $("older").onclick = () => { for (const c of $("posts").children) c.hidden = false; $("older").hidden = true; };
+  // three posts to a page; a page replaces the one before it
+  const pages = Math.ceil(posts.length / 3);
+  let page = 0;
+  const draw = () => {
+    $("posts").replaceChildren(...posts.slice(page * 3, page * 3 + 3).map(postCard));
+    $("pageNo").textContent = page + 1 + " / " + pages;
+    $("prev").disabled = !page;
+    $("next").disabled = page === pages - 1;
+  };
+  const turn = step => { page += step; draw(); $("from").scrollIntoView(); };
+  $("prev").onclick = () => turn(-1);
+  $("next").onclick = () => turn(1);
+  $("pager").hidden = pages < 2;
+  draw();
   $("from").hidden = $("fromLink").hidden = false;
 }
 showPosts().catch(console.error);
