@@ -49,7 +49,7 @@ a.button.wide{margin:14px 0}
 .badge{display:inline-block;padding:2px 9px;border-radius:9px;border:1px solid var(--line);font-size:.8rem}
 .badge.good{background:var(--acc);color:var(--card);border-color:var(--acc)}
 .badge.warn{background:#e8873a;color:#fff;border-color:#e8873a}
-.tabs button[aria-current=true]{background:var(--acc);color:var(--card)}
+.tabs button[aria-pressed=true],.tabs button[aria-current=true]{background:var(--acc);color:var(--card)}
 .link{font-size:.8rem;overflow-wrap:anywhere}
 details.group>summary strong{display:inline;margin-right:8px}
 
@@ -60,13 +60,21 @@ details.group>summary strong{display:inline;margin-right:8px}
 #posterPage img.pet{max-height:420px;object-fit:contain}
 #posterPage .facts,#posterPage .message{font-size:1.15rem}
 #posterPage .call{font-size:2rem;font-weight:800}
-#posterPage .url{font-weight:700}
+#posterPage .qr{display:block;width:200px;height:200px;margin:10px auto 0}
+#posterPage .scan{font-weight:700}
+#posterPage footer{margin-top:auto;padding-top:12px;border-top:2px solid #ddd;color:#0f7c6b;line-height:0}
+#posterPage footer svg{width:110px;height:48px}
+#posterPage{display:flex;flex-direction:column}
 @media print{
   @page{margin:12mm}
   body{max-width:none;padding:0;background:#fff}
   header,nav,#status,#posterTools{display:none!important}
-  #posterPage{margin:0;padding:0;border-radius:0}
-  #posterPage img.pet{max-height:120mm;margin:8px auto}
+  #posterPage{margin:0;padding:0;border-radius:0;min-height:268mm}
+  #posterPage h1{font-size:3rem}
+  #posterPage h2{font-size:1.9rem;margin:4px 0}
+  #posterPage p{margin:3px 0}
+  #posterPage .qr{width:45mm;height:45mm;margin-top:8px}
+  #posterPage img.pet{max-height:95mm;margin:6px auto}
 }
 
 /* missing page: happy animals */

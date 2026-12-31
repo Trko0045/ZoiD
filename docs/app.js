@@ -507,17 +507,45 @@ function stillMissingCard(a) {
   return card;
 }
 
+// A QR code with the paw in the middle. Level H still scans with the middle covered.
+function qrWithPaw(text) {
+  const code = qrcode(0, "H");
+  code.addData(text);
+  code.make();
+  const n = code.getModuleCount(), quiet = 4, size = n + quiet * 2;
+  const draw = (tag, attrs) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const k in attrs) node.setAttribute(k, attrs[k]);
+    return node;
+  };
+  let squares = "";
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) if (code.isDark(y, x)) squares += `M${x + quiet} ${y + quiet}h1v1h-1z`;
+  }
+  const svg = draw("svg", { viewBox: `0 0 ${size} ${size}`, class: "qr", role: "img", "aria-label": T("QR code") });
+  const paw = draw("g", { fill: "#e8873a", transform: `translate(${size / 2} ${size / 2}) scale(${n * 0.2 / 22}) translate(-13.5 -12.5)` });
+  for (const [cx, cy, rx, ry, turn] of [[4.6, 11, 3, 3.8, -25], [9.8, 5, 3, 4, 0], [17.2, 5, 3, 4, 0], [22.4, 11, 3, 3.8, 25]]) {
+    paw.append(draw("ellipse", { cx, cy, rx, ry, transform: `rotate(${turn} ${cx} ${cy})` }));
+  }
+  paw.append(draw("path", { d: "M13.5 11.5c4 0 8 5.2 8 9 0 2.6-2.2 3.2-4 2.7-1.4-.4-2.6-.8-4-.8s-2.6.4-4 .8c-1.8.5-4-.1-4-2.7 0-3.8 4-9 8-9z" }));
+  svg.append(draw("rect", { width: size, height: size, fill: "#fff" }), draw("path", { d: squares, fill: "#000" }),
+    draw("circle", { cx: size / 2, cy: size / 2, r: n * 0.135, fill: "#fff" }), paw);
+  return svg;
+}
+
 // A page made for printing. The phone number is on it only if the owner chose that.
 function openPoster(a) {
   const page = $("posterPage");
-  const url = new URL("missing.html", appUrl).href.replace(/^https?:\/\//, "");
   page.replaceChildren(el("h1", T("MISSING")), el("h2", a.name));
   if (a.photo_path) page.append(photo(a));
   page.append(el("p", describe(a), "facts"));
   if (a.missing_message) page.append(el("p", a.missing_message, "message"));
   if (a.missing_since) page.append(el("p", T("Missing since {date}", { date: day(a.missing_since) })));
   if (a.missing_phone && me.phone) page.append(el("p", T("Call: ") + me.phone, "call"));
-  page.append(el("p", T("Seen {name}? Tell the owner here:", { name: a.name })), el("p", url, "url"));
+  const foot = el("footer");
+  foot.append(document.querySelector(".logo svg").cloneNode(true));
+  page.append(qrWithPaw(new URL("missing.html#" + a.id, appUrl).href),
+    el("p", T("Seen {name}? Scan the code to tell the owner.", { name: a.name }), "scan"), foot);
   say("");
   show("poster");
   scrollTo(0, 0);

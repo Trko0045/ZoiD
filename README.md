@@ -9,7 +9,7 @@ Universal animal ID: a concept demo.
 - Details left empty can be added later; saved details stay locked
 - Subscribe button that sends a request to the admin panel, once the card has a tag
 - Report an animal missing and see where its tag was scanned
-- A public Missing animals page (30 days per report, renewable) and a printable poster
+- A public Missing animals page with categories by type of animal (30 days per report, renewable) and a printable poster with a QR code
 - Problem reports from customers, answered in an admin panel
 - Admin panel for customers, subscription requests and ready-made tags
 - One-time tag setup, so customers can write their own NFC tag; the link is shown after they accept the one-time rule and lasts 20 minutes until confirmed
@@ -26,6 +26,8 @@ This is a test version. Please use made-up personal details.
 Accounts are free with 1 animal. Each further animal needs its own ZoiD tag (50 kr). Subscriptions (120 kr a year) are requested in the app and switched on by hand for now.
 After a subscription ends a tag works as normal for 1 month, is look-up only for 2 more, then expires.
 Major account changes are confirmed by email.
+
+`docs/qrcode.js` is the QR generator by Kazuhiko Arase, under the MIT licence in its header.
 
 © 2026. All rights reserved. See [LICENSE](LICENSE) and [CHANGELOG](CHANGELOG.md).
 

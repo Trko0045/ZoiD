@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.30.0 (2026-12-31)
+- Missing page: visitors can pick a category (dogs, cats, horses, other), each with a count
+- No database changes since 0.27.0
+
+## 0.29.0 (2026-12-31)
+- Missing poster: a QR code with the paw replaces the written link, and the ZoiD logo is at the foot
+- Scanning the code opens the Missing page with that animal first
+- New file docs/qrcode.js (QR generator by Kazuhiko Arase, MIT licence)
+- No database changes since 0.27.0
+
 ## 0.28.0 (2026-12-31)
 - Reporting missing shows the saved picture that will be used, or asks for one if the card has none
 - No database changes since 0.27.0

@@ -63,7 +63,31 @@ function card(a) {
 }
 
 // "All animals are home" only when the database answered with an empty list
+// ---------- categories: pick a kind of animal ----------
+const KINDS = ["Dog", "Cat", "Horse", "Other"];   // the choices in the "Add an animal" form
+const kindOf = a => KINDS.includes(a.species) ? a.species : "Other";
+function showKinds(list) {
+  const buttons = ["All", ...KINDS].map(kind => {
+    const found = kind === "All" ? list : list.filter(a => kindOf(a) === kind);
+    const b = el("button", T(kind) + " (" + found.length + ")", "alt");
+    b.type = "button";
+    b.onclick = () => {
+      for (const other of buttons) other.setAttribute("aria-pressed", String(other === b));
+      $("list").replaceChildren(...found.map(card));
+      $("noneOfKind").hidden = !!found.length || !list.length;   // nobody missing: "all home" says it
+    };
+    return b;
+  });
+  $("kinds").replaceChildren(...buttons);
+  $("kinds").hidden = !list.length;
+  buttons[0].onclick();
+}
+
+// A poster's code names one animal: it goes first
+const wanted = location.hash.slice(1);
 rpc("missing_list").then(list => {
+  list.sort((a, b) => (b.id === wanted) - (a.id === wanted));
+  if (wanted && !list.some(a => a.id === wanted)) say(T("This animal is no longer reported missing."));
   $("allHome").hidden = !!list.length;
-  $("list").replaceChildren(...list.map(card));
+  showKinds(list);
 }).catch(problem);
