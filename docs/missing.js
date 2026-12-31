@@ -11,7 +11,7 @@ function say(text, kind = "ok") {
 }
 // Logged in: the same login the app keeps. One left unused for 30 days does not count (see common.js).
 const sb = supabase.createClient(ZIO_CONFIG.url, ZIO_CONFIG.key);
-let account = null;   // { name, phone, email } when logged in
+let account = null;   // { name, phone } when logged in
 async function session() {
   const last = Number(localStorage.getItem("zoid_seen"));
   if (last && Date.now() - last > 30 * 864e5) return null;
@@ -19,9 +19,9 @@ async function session() {
 }
 async function loadAccount() {
   const s = await session();
-  if (!s?.user.email) return;
+  if (!s) return;
   const { data } = await sb.from("profiles").select("full_name, phone").eq("id", s.user.id).maybeSingle();
-  if (data) account = { name: data.full_name, phone: data.phone, email: s.user.email };
+  if (data) account = { name: data.full_name, phone: data.phone };
 }
 async function rpc(name, values = {}, token) {
   const headers = { apikey: ZIO_CONFIG.key, "Content-Type": "application/json" };
@@ -76,9 +76,9 @@ function messageForm(a) {
   sendPlace.type = "checkbox";
   const label = (text, input) => { const l = el("label", T(text)); l.append(input); return l; };
   const share = el("label"); share.append(sendPlace, T("Send my current location to the owner"));
-  // logged in: the owner gets the account's details, so there is nothing to type
+  // logged in: the owner gets the account's name and phone, so there is nothing to type
   const who = account
-    ? [el("p", T("The owner will see: {info}", { info: [account.name, account.phone, account.email].join(", ") }), "mut")]
+    ? [el("p", T("The owner will see: {info}", { info: account.name + ", " + account.phone }), "mut")]
     : [label("Your email", email), label("Your phone number", phone),
       el("p", T("Your email and phone go only to this owner. They are deleted when the animal is found, at the latest after 30 days."), "mut")];
   form.append(label("Message", message), ...who, share, send);

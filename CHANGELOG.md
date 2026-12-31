@@ -4,9 +4,11 @@
 - Security: internal database functions (including the captcha check) can no longer be called by logged-in users
 - Missing page: a clear message if the animal was found while you were writing
 - Home page: news and a question about writing to owners without an account; setup notes brought up to date
-- Database upgrade required
 - One account per phone number, checked by the database (one per email was already the case)
-- Database upgrade required 
+- Missing page: a logged-in sender shows the owner name and phone only; the email is shown only when typed by someone without an account
+- Danish and Polish: wording fixes (several Polish missing-animal texts no longer assume a male animal or owner)
+- Requests tab: the note now says messages are also removed when the animal is found
+- Database upgrade required
 
 ## 0.39.0 (2026-12-31)
 - Reporting missing goes back to the animal card; the poster only opens from the card's "Missing poster" button
