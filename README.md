@@ -9,6 +9,7 @@ Universal animal ID: a concept demo.
 - Details left empty can be added later; saved details stay locked
 - Subscribe button that sends a request to the admin panel, once the card has a tag
 - Report an animal missing and see where its tag was scanned
+- The home page shows how many animals are missing right now
 - A public Missing animals page with a counter, messages to owners with or without an account (deleted when the animal is found), categories by type of animal (30 days per report, renewable) and a printable poster with a QR code
 - Problem reports from customers, answered in an admin panel
 - Admin panel for customers, subscription requests and ready-made tags

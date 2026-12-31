@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.43.0 (2026-12-31)
+- Home page: a box above the questions shows how many animals are missing, or that all are home; it opens the Missing page
+- No database change
+
 ## 0.42.0 (2026-12-31)
 - You can no longer send a message to yourself: not from the Missing page, and not from your own tag (checked by the database)
 - Database upgrade required

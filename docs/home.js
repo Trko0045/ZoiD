@@ -30,6 +30,20 @@ $("lang").onchange = () => {
   location.reload();
 };
 
+// ---------- how many animals are missing; the box opens the Missing page ----------
+async function showMissing() {
+  const res = await fetch(ZIO_CONFIG.url + "/rest/v1/rpc/missing_list", {
+    method: "POST", headers: { apikey: ZIO_CONFIG.key, "Content-Type": "application/json" }, body: "{}"
+  });
+  if (!res.ok) throw new Error(res.status);
+  const count = (await res.json()).length;
+  $("lostHome").hidden = count > 0;
+  $("lostSome").hidden = !count;
+  $("lostCount").textContent = HOME.missingNow[n].replace("{n}", count);
+  $("lost").hidden = false;
+}
+showMissing().catch(console.error);   // no answer: the box stays hidden
+
 // ---------- animals that play as you scroll, and the wiggling paw ----------
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const paw = $("paw");
