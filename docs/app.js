@@ -431,20 +431,6 @@ function animalCard(a, tag, request) {
   const file = el("input"); file.type = "file"; file.accept = "image/*";
   const phone = el("input"); phone.type = "checkbox"; phone.checked = a.show_phone;
   const phoneLabel = el("label"); phoneLabel.append(phone, T("Show my phone number to finders"));
-  const msg = el("input"); msg.value = a.missing_message || ""; msg.maxLength = 300; msg.placeholder = T("Last seen, what to do");
-
-  const onList = el("input"); onList.type = "checkbox"; onList.checked = a.missing_phone;
-  const publicPhone = el("label"); publicPhone.append(onList, T("Show my phone number on the Missing page and poster"));
-
-  // the Missing page and poster use the saved picture; without one, ask for it here
-  const lostFile = el("input"); lostFile.type = "file"; lostFile.accept = "image/*";
-  let lostPicture;
-  if (a.photo_path) {
-    lostPicture = el("div");
-    const small = photo(a); small.className = "lost-picture";
-    lostPicture.append(small, el("p", T("This picture is used on the Missing page and poster."), "mut"));
-  } else lostPicture = labelled("Add a picture for the Missing page and poster", lostFile);
-
   const del = twoTap(btn(T("Delete animal"), null, "danger"), async () => {
     if (await needConfirm()) return;
     const gone = check(await sb.from("animals").delete().eq("id", a.id).select("id"));
@@ -462,14 +448,7 @@ function animalCard(a, tag, request) {
         await updateAnimal(a, changes);
         if (changes.photo_path) await removePhoto(a.photo_path);
       }))),
-    group("Missing", lostPicture, labelled("Missing message", msg),
-      publicPhone, el("p", T("Reporting missing puts the name, picture and your message on the public Missing page for 30 days. We ask you after 25 days."), "mut"),
-      btn(T("Report missing"), () => act(async () => {
-        const changes = { missing: true, missing_message: msg.value.trim(), missing_phone: onList.checked };
-        if (lostFile.files[0]) changes.photo_path = await uploadPhoto(lostFile.files[0], a.owner);
-        await updateAnimal(a, changes);
-        openPoster({ ...a, ...changes, missing_since: new Date().toISOString() });
-      }))),
+    group("Missing", btn(T("Report missing"), () => openReport(a))),
     group("NFC tag",
       el("p", tag ? T("Tag #{n}", { n: tag.serial }) : T(a.tag_setup ? "Your tag setup is ready." : "No tag yet")),
       ...(a.tag_setup ? [btn(T("Set up your tag"), () => openSetup(a))] : [])),
@@ -477,6 +456,38 @@ function animalCard(a, tag, request) {
     group("Remove", el("p", T("Needs email confirmation."), "mut"), del));
   return card;
 }
+
+// ---------- reporting an animal missing: first "have you looked?", then the details ----------
+let reporting = null, lostFile = null;
+function openReport(a) {
+  reporting = a;
+  say("");
+  $("reportTitle").textContent = T("Is {name} really missing?", { name: a.name });
+  $("reportSure").checked = $("reportSend").disabled = false;
+  $("reportFields").hidden = true;
+  $("reportMessage").value = a.missing_message || "";
+  $("reportPhone").checked = a.missing_phone;
+  // the Missing page and poster use the saved picture; without one, ask for it here
+  lostFile = el("input"); lostFile.type = "file"; lostFile.accept = "image/*";
+  if (a.photo_path) {
+    const small = photo(a); small.className = "lost-picture";
+    $("reportPicture").replaceChildren(small, el("p", T("This picture is used on the Missing page and poster."), "mut"));
+  } else $("reportPicture").replaceChildren(labelled("Add a picture for the Missing page and poster", lostFile));
+  show("report");
+  scrollTo(0, 0);
+}
+$("reportSure").onchange = () => { $("reportFields").hidden = !$("reportSure").checked; };
+$("reportClose").onclick = () => show("panel");
+$("reportSend").onclick = () => act(async () => {
+  const a = reporting;
+  const changes = { missing: true, missing_message: $("reportMessage").value.trim(), missing_phone: $("reportPhone").checked };
+  $("reportSend").disabled = true;
+  try {
+    if (lostFile.files[0]) changes.photo_path = await uploadPhoto(lostFile.files[0], a.owner);
+    await updateAnimal(a, changes);
+  } finally { $("reportSend").disabled = false; }
+  openPoster({ ...a, ...changes, missing_since: new Date().toISOString() });
+});
 
 // ---------- missing animals: the card, the 30-day question and the poster ----------
 const ASK_AFTER = 25, LISTED_DAYS = 30;
