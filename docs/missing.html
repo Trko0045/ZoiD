@@ -7,7 +7,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2027%2025%22%20fill%3D%22%23e8873a%22%3E%3Cellipse%20cx%3D%224.6%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%223.8%22%20transform%3D%22rotate%28-25%204.6%2011%29%22/%3E%3Cellipse%20cx%3D%229.8%22%20cy%3D%225%22%20rx%3D%223%22%20ry%3D%224%22/%3E%3Cellipse%20cx%3D%2217.2%22%20cy%3D%225%22%20rx%3D%223%22%20ry%3D%224%22/%3E%3Cellipse%20cx%3D%2222.4%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%223.8%22%20transform%3D%22rotate%2825%2022.4%2011%29%22/%3E%3Cpath%20d%3D%22M13.5%2011.5c4%200%208%205.2%208%209%200%202.6-2.2%203.2-4%202.7-1.4-.4-2.6-.8-4-.8s-2.6.4-4%20.8c-1.8.5-4-.1-4-2.7%200-3.8%204-9%208-9z%22/%3E%3C/svg%3E">
 <title>ZoiD</title>
-<link rel="stylesheet" href="app.css?v=0.34.0">
+<link rel="stylesheet" href="app.css?v=0.35.0">
 </head>
 <body>
 <header>
@@ -30,14 +30,21 @@
 <h3>All animals are home</h3>
 <p class="mut">No animal is reported missing right now.</p>
 </div>
+<div id="someMissing" class="card center" hidden>
+<div class="meadowRow" aria-hidden="true">
+<svg class="sad" width="96" height="70" viewBox="0 0 96 70"><path class="tail" d="M28 62C16 68 3 66 4 58c6 4 14 2 22-3z" fill="#6d7f7c"/><g fill="#6d7f7c"><ellipse cx="42" cy="52" rx="20" ry="16"/><path d="M40 24L24 27l13 10zM68 24l16 3-13 10z"/><circle cx="54" cy="36" r="17"/><rect x="42" y="56" width="8" height="12" rx="4"/><rect x="56" y="56" width="8" height="12" rx="4"/></g><g stroke="#12302b" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M43 33l8-3M65 33l-8-3M50 47q4-4 8 0"/></g><circle cx="47" cy="37" r="2.6" fill="#12302b"/><circle cx="61" cy="37" r="2.6" fill="#12302b"/><path d="M52 41h4l-2 2.5z" fill="#e8737a"/><path class="tear" d="M63 41c4 5 3 8 0 8s-4-3 0-8z" fill="#6cc6f0"/></svg>
+</div>
+<h3 id="missingCount"></h3>
+<p class="mut">Help them get home.</p>
+</div>
 <div id="kinds" class="tabs" hidden></div>
 <p id="noneOfKind" class="card center" hidden>No missing animals in this category.</p>
 <div id="list"></div>
 </section>
 <p><a href="home.html">Back to the front page</a></p>
 <script src="config.js"></script>
-<script src="lang.js?v=0.34.0"></script>
-<script src="captcha.js?v=0.34.0"></script>
-<script src="missing.js?v=0.34.0"></script>
+<script src="lang.js?v=0.35.0"></script>
+<script src="captcha.js?v=0.35.0"></script>
+<script src="missing.js?v=0.35.0"></script>
 </body>
 </html>

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.35.0 (2026-12-31)
+- Missing page: a sad cat with a count while animals are missing
+- Small code tidy-up in missing.js
+- No database change
+
 ## 0.34.0 (2026-12-31)
 - Missing page: a message needs the finder's email and phone number (no account is made; deleted with the message after 30 days)
 - Missing page: security check (hCaptcha), verified by the database

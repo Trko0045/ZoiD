@@ -22,8 +22,8 @@ function problem(e) {
   say(T(/WAIT/.test(e.message) ? "Please wait a couple of minutes before sending again."
     : /Too many requests/.test(e.message) ? "Too many requests, try again later"
       : /CAPTCHA/.test(e.message) ? "The security check did not pass. Try again."
-      : /BAD_CONTACT/.test(e.message) ? "Check your email address and phone number."
-      : "Something went wrong. Please try again."), "err");
+        : /BAD_CONTACT/.test(e.message) ? "Check your email address and phone number."
+          : "Something went wrong. Please try again."), "err");
 }
 
 // One button. It opens a message to the owner, like on a scanned tag, plus their number if they share it
@@ -50,22 +50,22 @@ function getPosition() {
 }
 function messageForm(a) {
   const form = el("form"), message = el("textarea"), email = el("input"), phone = el("input");
-  const location = el("input"), send = el("button", T("Send"));
+  const sendPlace = el("input"), send = el("button", T("Send"));
   message.required = true; message.maxLength = 500;
   message.value = T("I have seen {name}.", { name: a.name });
   email.type = "email"; email.required = true; email.maxLength = 60; email.autocomplete = "email";
   phone.type = "tel"; phone.required = true; phone.maxLength = 30; phone.autocomplete = "tel";
   phone.pattern = "[0-9+\\(\\) \\-]{6,30}";
-  location.type = "checkbox";
+  sendPlace.type = "checkbox";
   const label = (text, input) => { const l = el("label", T(text)); l.append(input); return l; };
-  const share = el("label"); share.append(location, T("Send my current location to the owner"));
+  const share = el("label"); share.append(sendPlace, T("Send my current location to the owner"));
   form.append(label("Message", message), label("Your email", email), label("Your phone number", phone), share,
     el("p", T("Your email and phone go only to this owner and are deleted after 30 days."), "mut"), send);
   form.onsubmit = async e => {
     e.preventDefault();
     send.disabled = true;
     try {
-      const where = location.checked ? await getPosition() : {};
+      const where = sendPlace.checked ? await getPosition() : {};
       const p_captcha = await captchaToken();
       await rpc("seen_missing", { p_animal: a.id, p_message: message.value.trim(),
         p_email: email.value.trim(), p_phone: phone.value.trim(), p_captcha, ...where });
@@ -115,5 +115,7 @@ rpc("missing_list").then(list => {
   list.sort((a, b) => (b.id === wanted) - (a.id === wanted));
   if (wanted && !list.some(a => a.id === wanted)) say(T("This animal is no longer reported missing."));
   $("allHome").hidden = !!list.length;
+  $("someMissing").hidden = !list.length;
+  $("missingCount").textContent = T("Missing right now: {n}", { n: list.length });
   showKinds(list);
 }).catch(problem);

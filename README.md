@@ -9,7 +9,7 @@ Universal animal ID: a concept demo.
 - Details left empty can be added later; saved details stay locked
 - Subscribe button that sends a request to the admin panel, once the card has a tag
 - Report an animal missing and see where its tag was scanned
-- A public Missing animals page with categories by type of animal (30 days per report, renewable) and a printable poster with a QR code
+- A public Missing animals page with a counter, messages to owners without an account, categories by type of animal (30 days per report, renewable) and a printable poster with a QR code
 - Problem reports from customers, answered in an admin panel
 - Admin panel for customers, subscription requests and ready-made tags
 - One-time tag setup, so customers can write their own NFC tag; the link is shown after they accept the one-time rule and lasts 20 minutes until confirmed
