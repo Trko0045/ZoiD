@@ -70,6 +70,14 @@ async function uploadPhoto(file, uid) {
 const removePhoto = path => path && sb.storage.from("photos").remove([path]);
 
 // ---------- finder page (opened by the NFC tag) ----------
+// Is the scanned tag on one of the logged-in user's animals? Only your own rows are readable.
+async function isMyTag(code) {
+  if (!(await sb.auth.getSession()).data.session) return false;
+  const serial = check(await sb.rpc("tag_number", { p_code: code }));
+  const tag = check(await sb.from("tags").select("animal_id").eq("serial", serial).maybeSingle());
+  if (!tag?.animal_id) return false;
+  return check(await sb.from("animals").select("id").eq("id", tag.animal_id)).length > 0;
+}
 async function showTag(code) {
   clearInterval(timer);
   show("");
@@ -98,7 +106,9 @@ async function showTag(code) {
   const form = $("contactForm");
   form.hidden = true;
   $("sent").textContent = "";
-  $("openContact").hidden = lookupOnly && !a.missing;
+  const own = await isMyTag(code);   // you can't send a message to yourself
+  $("openContact").hidden = own || (lookupOnly && !a.missing);
+  if (own) box.append(el("p", T("This is your own animal."), "mut"));
   $("openContact").onclick = () => { form.hidden = false; $("openContact").hidden = true; form.scrollIntoView(); };
 
   if (lookupOnly && !a.missing) return box.append(el("p", T("This tag can only look up the animal."), "mut"));

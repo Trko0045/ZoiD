@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.42.0 (2026-12-31)
+- You can no longer send a message to yourself: not from the Missing page, and not from your own tag (checked by the database)
+- Database upgrade required
+
 ## 0.41.0 (2026-12-31)
 - Security: internal database functions (including the captcha check) can no longer be called by logged-in users
 - Missing page: a clear message if the animal was found while you were writing

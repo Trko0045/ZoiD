@@ -12,6 +12,7 @@ function say(text, kind = "ok") {
 // Logged in: the same login the app keeps. One left unused for 30 days does not count (see common.js).
 const sb = supabase.createClient(ZIO_CONFIG.url, ZIO_CONFIG.key);
 let account = null;   // { name, phone } when logged in
+let mine = new Set();   // ids of the logged-in user's own animals
 async function session() {
   const last = Number(localStorage.getItem("zoid_seen"));
   if (last && Date.now() - last > 30 * 864e5) return null;
@@ -20,6 +21,8 @@ async function session() {
 async function loadAccount() {
   const s = await session();
   if (!s) return;
+  const own = await sb.from("animals").select("id");   // the database only returns your own
+  mine = new Set((own.data || []).map(a => a.id));
   const { data } = await sb.from("profiles").select("full_name, phone").eq("id", s.user.id).maybeSingle();
   if (data) account = { name: data.full_name, phone: data.phone };
 }
@@ -40,6 +43,7 @@ function problem(e) {
       : /CAPTCHA/.test(e.message) ? "The security check did not pass. Try again."
         : /BAD_CONTACT/.test(e.message) ? "Check your email address and phone number."
           : /NOT_MISSING/.test(e.message) ? "This animal is no longer reported missing."
+            : /OWN_ANIMAL/.test(e.message) ? "This is your own animal."
           : "Something went wrong. Please try again."), "err");
 }
 
@@ -107,7 +111,8 @@ function card(a) {
     box.prepend(img);
   }
   if (a.message) box.append(el("p", a.message));
-  box.append(el("p", T("Missing since {date}", { date: new Date(a.since).toLocaleDateString(LANG) }), "mut"), seenIt(a));
+  box.append(el("p", T("Missing since {date}", { date: new Date(a.since).toLocaleDateString(LANG) }), "mut"),
+    mine.has(a.id) ? el("p", T("This is your own report."), "mut") : seenIt(a));
   return box;
 }
 
