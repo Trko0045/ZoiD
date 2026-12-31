@@ -2,6 +2,10 @@
 // All texts on the home page. Each entry is [English, Danish, Polish].
 // To publish news or an announcement, add an entry to NEWS (newest first).
 const NEWS = [
+  { title: ["Missing animals page", "Side med savnede dyr", "Strona zaginionych zwierząt"],
+    text: ["Animals reported missing have their own page, and you can print a poster from the animal card.",
+      "Dyr, der meldes savnet, har deres egen side, og du kan udskrive en plakat fra dyrets kort.",
+      "Zaginione zwierzęta mają własną stronę, a z karty zwierzęcia możesz wydrukować plakat."] },
   { title: ["More animals on one account", "Flere dyr på én konto", "Więcej zwierząt na jednym koncie"],
     text: ["Your first animal card is free. A new ZoiD tag adds another one, and you can ask for a subscription from the animal card.",
       "Dit første dyrekort er gratis. Et nyt ZoiD-tag giver et mere, og du kan bede om abonnement fra dyrets kort.",
@@ -20,6 +24,7 @@ const HOME = {
   login: ["Log in", "Log ind", "Zaloguj się"],
   profile: ["My profile", "Min profil", "Mój profil"],
   language: ["Language", "Sprog", "Język"],
+  menuMissing: ["Missing animals", "Savnede dyr", "Zaginione zwierzęta"],
   menuNews: ["News", "Nyt", "Aktualności"],
   menuHow: ["How it works", "Sådan virker det", "Jak to działa"],
   menuTips: ["Tips", "Råd", "Porady"],

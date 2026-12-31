@@ -23,7 +23,9 @@
 
 ## Before real users
 - Terms of sale and cancellation, and business registration for taking payments
-- Privacy policy (include that admins see customer names, contact details and reports)
+- Privacy policy (include that admins see customer names, contact details and reports,
+  and that a missing report is public)
+- A way to report a false or abusive listing on the Missing page
 - Native speakers check the Danish and Polish texts
 - Check that the name "ZoiD" is free to use ("Zoids" is a toy trademark)
 - Add the owner's name to LICENSE

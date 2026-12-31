@@ -23,6 +23,11 @@ select{font:inherit;font-size:.9rem;padding:7px;border:1px solid var(--line);bor
 [hidden]{display:none!important}
 nav{display:flex;gap:18px;overflow-x:auto;max-width:880px;margin:4px auto 0;font-size:.9rem;white-space:nowrap}
 nav a{color:var(--mut);text-decoration:none;padding:4px 0}
+nav a.lost{color:#e8873a;font-weight:700}
+.bird{position:fixed;left:0;top:0;z-index:4;pointer-events:none}
+.bird .legs{display:none}
+.bird.sit .legs{display:inline}
+.bird.sit .wing{animation:none}
 main{max-width:880px;margin:0 auto;padding:0 16px}
 .hero{text-align:center;padding:48px 0 20px}
 h1{font-size:clamp(1.8rem,6vw,3rem);line-height:1.15;margin:0 0 12px;color:var(--acc);text-wrap:balance}
@@ -53,7 +58,7 @@ footer{text-align:center;padding:30px 16px}footer a{color:var(--acc)}
 <select id="lang"><option value="en">English</option><option value="da">Dansk</option><option value="pl">Polski</option></select>
 <a class="button" id="account" href="./#app"></a>
 </div>
-<nav><a href="#newsTop" data-t="menuNews"></a><a href="#how" data-t="menuHow"></a><a href="#tips" data-t="menuTips"></a><a href="#road" data-t="menuRoad"></a><a href="#faq" data-t="menuFaq"></a></nav>
+<nav><a href="missing.html" class="lost" data-t="menuMissing"></a><a href="#newsTop" data-t="menuNews"></a><a href="#how" data-t="menuHow"></a><a href="#tips" data-t="menuTips"></a><a href="#road" data-t="menuRoad"></a><a href="#faq" data-t="menuFaq"></a></nav>
 </header>
 <main>
 <div class="hero"><h1 data-t="heroTitle"></h1><p data-t="heroText"></p>
@@ -75,9 +80,10 @@ footer{text-align:center;padding:30px 16px}footer a{color:var(--acc)}
 <svg id="ball" width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="#e8873a"/><path d="M3 7q10 6 0 13M23 7q-10 6 0 13" stroke="#fff" stroke-width="2" fill="none"/></svg>
 <svg id="cat" width="62" height="62" viewBox="0 0 62 62"><path class="tail" d="M14 50C2 48 0 32 9 26c-2 9 2 16 10 17z" fill="#6d7f7c"/><g fill="#6d7f7c"><ellipse cx="28" cy="44" rx="16" ry="15"/><circle cx="36" cy="24" r="14"/><path d="M24 18L25 3l11 9zM38 12L49 3l-1 16z"/><rect x="26" y="50" width="7" height="12" rx="3.5"/><rect x="36" y="50" width="7" height="12" rx="3.5"/></g><circle cx="32" cy="23" r="2.3" fill="#12302b"/><circle cx="43" cy="23" r="2.3" fill="#12302b"/><path d="M36 28h4l-2 2.5z" fill="#e8737a"/><path d="M33 30l-10 1m10 2l-9 4m19-7l9 1m-9 2l8 4" stroke="#fff" stroke-width="1"/></svg>
 <svg id="rabbit" width="54" height="60" viewBox="0 0 54 60"><g fill="#d9cfc4"><ellipse cx="28" cy="11" rx="5" ry="13" transform="rotate(-14 28 11)"/><ellipse cx="41" cy="11" rx="5" ry="13" transform="rotate(12 41 11)"/><circle cx="35" cy="28" r="12"/><ellipse cx="23" cy="43" rx="17" ry="14"/><ellipse cx="17" cy="56" rx="11" ry="4"/><ellipse cx="37" cy="55" rx="6" ry="4"/></g><circle cx="7" cy="40" r="6" fill="#fff"/><circle cx="39" cy="26" r="2.3" fill="#12302b"/><circle cx="47" cy="31" r="2" fill="#e8737a"/></svg>
-<svg id="bird" width="40" height="32" viewBox="0 0 40 32"><path d="M2 14l12 3-6 6z" fill="#0f7c6b"/><ellipse cx="20" cy="18" rx="12" ry="9" fill="#3cc0a8"/><circle cx="28" cy="12" r="7" fill="#3cc0a8"/><path class="wing" d="M20 17C12 2 4 6 5 10c3 7 9 9 15 7z" fill="#0f7c6b"/><path d="M34 11l6 3-6 2z" fill="#e8873a"/><circle cx="30" cy="10" r="1.7" fill="#12302b"/></svg>
 </div>
-<script src="home-text.js?v=0.26.0"></script>
-<script src="home.js?v=0.26.0"></script>
+<svg id="bird1" class="bird" aria-hidden="true" width="40" height="32" viewBox="0 0 40 32"><path d="M2 14l12 3-6 6z" fill="#0f7c6b"/><ellipse cx="20" cy="18" rx="12" ry="9" fill="#3cc0a8"/><circle cx="28" cy="12" r="7" fill="#3cc0a8"/><path class="wing" d="M20 17C12 2 4 6 5 10c3 7 9 9 15 7z" fill="#0f7c6b"/><path d="M34 11l6 3-6 2z" fill="#e8873a"/><circle cx="30" cy="10" r="1.7" fill="#12302b"/><path class="legs" d="M17 26v5m7-5v5" stroke="#e8873a" stroke-width="2"/></svg>
+<svg id="bird2" class="bird" aria-hidden="true" width="40" height="32" viewBox="0 0 40 32"><path d="M2 14l12 3-6 6z" fill="#c96a2b"/><ellipse cx="20" cy="18" rx="12" ry="9" fill="#f2a65a"/><circle cx="28" cy="12" r="7" fill="#f2a65a"/><path class="wing" d="M20 17C12 2 4 6 5 10c3 7 9 9 15 7z" fill="#c96a2b"/><path d="M34 11l6 3-6 2z" fill="#e8873a"/><circle cx="30" cy="10" r="1.7" fill="#12302b"/><path class="legs" d="M17 26v5m7-5v5" stroke="#e8873a" stroke-width="2"/></svg>
+<script src="home-text.js?v=0.28.0"></script>
+<script src="home.js?v=0.28.0"></script>
 </body>
 </html>

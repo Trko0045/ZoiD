@@ -62,8 +62,67 @@ function play() {
   place("ball", Math.max(0, Math.min(innerWidth - 26, dog + (facing > 0 ? 92 : -30))), hop(1.3, 34), 1, y % 360);
   place("cat", Math.max(0, dog - 95), hop(0.8, 24), 1);
   place("rabbit", room * (1 - done), hop(1.6, 30), -facing);
-  place("bird", (room * done * 2.3) % Math.max(1, room), 58 + Math.sin(step * 2) * 9, facing);
 }
+
+// ---------- two birds: they fly while the page moves and sit on the boxes when it stops ----------
+const birds = [$("bird1"), $("bird2")].map((node, i) => ({ node, i, x: innerWidth * (0.2 + i * 0.5), y: 160 + i * 60, face: 1 }));
+let scrolling = false, stillTimer = 0, flying = false;
+
+// The boxes that are on screen right now, clear of the menu and the meadow
+function perches() {
+  const top = document.querySelector("header").offsetHeight + 40, bottom = innerHeight - 130;
+  return [...document.querySelectorAll(".card")].map(c => c.getBoundingClientRect())
+    .filter(r => r.width && r.top > top && r.top < bottom);
+}
+function choosePerches() {
+  const boxes = perches();
+  for (const b of birds) {
+    const r = boxes[b.i % Math.max(1, boxes.length)];
+    // no box in view: sit on the grass
+    b.tx = r ? r.left + r.width * (b.i ? 0.72 : 0.18) : innerWidth * (b.i ? 0.65 : 0.25);
+    b.ty = r ? r.top - 30 : innerHeight - 52;
+  }
+}
+function fly(time) {
+  let busy = false;
+  for (const b of birds) {
+    if (scrolling) {   // loop around the screen
+      const t = time / 700 + b.i * 3;
+      b.tx = (innerWidth - 40) * (0.5 + 0.44 * Math.sin(t * 0.8));
+      b.ty = innerHeight * (0.42 + 0.22 * Math.sin(t * 1.7 + b.i));
+    }
+    const dx = b.tx - b.x, dy = b.ty - b.y, away = Math.hypot(dx, dy);
+    const sitting = !scrolling && away < 1.5;
+    if (sitting) { b.x = b.tx; b.y = b.ty; b.face = b.i ? -1 : 1; }   // they face each other
+    else {
+      b.x += dx * 0.07; b.y += dy * 0.07;
+      if (Math.abs(dx) > 2) b.face = dx > 0 ? 1 : -1;
+      busy = true;
+    }
+    b.node.classList.toggle("sit", sitting);
+    b.node.style.transform = `translate(${b.x}px, ${b.y}px) scaleX(${b.face})`;
+  }
+  flying = busy;
+  if (busy) requestAnimationFrame(fly);   // nothing runs while they sit
+}
+function takeOff() { if (!flying) { flying = true; requestAnimationFrame(fly); } }
+function settle() {
+  scrolling = false;
+  choosePerches();
+  if (calm) for (const b of birds) { b.x = b.tx; b.y = b.ty; }   // no flying if motion is turned down
+  takeOff();
+}
+function moved() {
+  clearTimeout(stillTimer);
+  stillTimer = setTimeout(settle, 450);
+  if (calm) return;
+  scrolling = true;
+  takeOff();
+}
+addEventListener("scroll", moved, { passive: true });
+addEventListener("resize", settle);
+document.addEventListener("toggle", settle, true);   // an opened answer moves the boxes
+settle();
 
 addEventListener("scroll", () => { if (!waiting) { waiting = true; requestAnimationFrame(play); } }, { passive: true });
 addEventListener("resize", play);

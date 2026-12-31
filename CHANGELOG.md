@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.28.0 (2026-12-31)
+- Reporting missing shows the saved picture that will be used, or asks for one if the card has none
+- No database changes since 0.27.0
+
+## 0.27.0 (2026-12-31)
+- New public Missing animals page, linked at the top of the front page, with "I have seen it"
+- A missing report lasts 30 days; the app asks after 25 days; the animal card is never deleted
+- Printable missing poster from the animal card
+- Two birds on the front page that fly while you scroll and sit on the boxes when you stop
+- Database upgrade required (run setup.sql again)
+
 ## 0.26.0 (2026-12-31)
 - Admin panel: in the last 2 minutes a button lets you confirm by email again for 10 more minutes
 - No database changes since 0.24.0
