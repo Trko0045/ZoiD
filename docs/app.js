@@ -486,7 +486,7 @@ $("reportSend").onclick = () => act(async () => {
     if (lostFile.files[0]) changes.photo_path = await uploadPhoto(lostFile.files[0], a.owner);
     await updateAnimal(a, changes);
   } finally { $("reportSend").disabled = false; }
-  openPoster({ ...a, ...changes, missing_since: new Date().toISOString() });
+  show("panel");   // back to the card; the poster is a button there
 });
 
 // ---------- missing animals: the card, the 30-day question and the poster ----------
