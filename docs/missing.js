@@ -1,5 +1,5 @@
 "use strict";
-// The public Missing page. No login: it only reads the public list and sends "I have seen it".
+// The public Missing page. No login: it only reads the public list and sends messages to owners.
 if (window.top !== window.self) { document.documentElement.replaceChildren(); throw new Error("framed"); }
 
 const $ = id => document.getElementById(id);
@@ -24,22 +24,35 @@ function problem(e) {
       : "Something went wrong. Please try again."), "err");
 }
 
-function seenForm(a) {
-  const box = el("details", "", "group"), form = el("form");
-  const message = el("textarea"), contact = el("input"), send = el("button", T("Send to the owner"));
-  message.required = true; message.maxLength = 500; contact.maxLength = 100;
-  const label = (text, input) => { const l = el("label", T(text)); l.append(input); return l; };
-  form.append(label("Where and when did you see it?", message), label("How can the owner reach you? (optional)", contact), send);
+// One button. It opens the way the owner chose: their phone number, or else a message through the app
+function seenIt(a) {
+  const box = el("details", "", "group contact");
+  box.append(el("summary", T("I have seen it"), "button"), ...(a.phone ? phoneLinks(a.phone) : [messageForm(a)]));
+  return box;
+}
+function phoneLinks(phone) {
+  const number = phone.replace(/[^0-9+]/g, "");
+  const call = el("a", T("Call owner: ") + phone, "button"), text = el("a", T("Send SMS"), "button");
+  call.href = "tel:" + number;
+  text.href = "sms:" + number;
+  return [call, text];
+}
+function messageForm(a) {
+  const form = el("form"), message = el("textarea"), send = el("button", T("Send to the owner"));
+  message.required = true; message.maxLength = 500;
+  message.placeholder = T("Where did you see it? Add your number if the owner may call you.");
+  const label = el("label", T("Message to the owner"));
+  label.append(message);
+  form.append(label, send);
   form.onsubmit = async e => {
     e.preventDefault();
     send.disabled = true;
     try {
-      await rpc("seen_missing", { p_animal: a.id, p_message: message.value.trim(), p_contact: contact.value.trim() || null });
+      await rpc("seen_missing", { p_animal: a.id, p_message: message.value.trim() });
       form.replaceWith(el("p", T("Thank you. The owner can see your message.")));
     } catch (err) { send.disabled = false; problem(err); }
   };
-  box.append(el("summary", T("I have seen it")), form);
-  return box;
+  return form;
 }
 
 function card(a) {
@@ -52,17 +65,10 @@ function card(a) {
     box.prepend(img);
   }
   if (a.message) box.append(el("p", a.message));
-  box.append(el("p", T("Missing since {date}", { date: new Date(a.since).toLocaleDateString(LANG) }), "mut"));
-  if (a.phone) {
-    const call = el("a", T("Call owner: ") + a.phone, "button");
-    call.href = "tel:" + a.phone.replace(/[^0-9+]/g, "");
-    box.append(call);
-  }
-  box.append(seenForm(a));
+  box.append(el("p", T("Missing since {date}", { date: new Date(a.since).toLocaleDateString(LANG) }), "mut"), seenIt(a));
   return box;
 }
 
-// "All animals are home" only when the database answered with an empty list
 // ---------- categories: pick a kind of animal ----------
 const KINDS = ["Dog", "Cat", "Horse", "Other"];   // the choices in the "Add an animal" form
 const kindOf = a => KINDS.includes(a.species) ? a.species : "Other";

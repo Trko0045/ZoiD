@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.32.0 (2026-12-31)
+- Missing page: one "I have seen it" button; it shows the owner's number if they share it, otherwise a message through the app
+- No database changes since 0.27.0
+
+## 0.31.0 (2026-12-31)
+- Missing page: one "Contact owner" button opens the owner's number (call or SMS, if they share it) and one message box
+- No database changes since 0.27.0
+
 ## 0.30.0 (2026-12-31)
 - Missing page: visitors can pick a category (dogs, cats, horses, other), each with a count
 - No database changes since 0.27.0

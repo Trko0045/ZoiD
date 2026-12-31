@@ -87,3 +87,9 @@ details.group>summary strong{display:inline;margin-right:8px}
 @media (prefers-reduced-motion:reduce){.happy,.happy .tail,.happy .wing{animation:none}}
 
 img.lost-picture{display:block;width:120px;height:120px;object-fit:cover;border-radius:10px;margin-top:8px}
+
+/* missing page: the "I have seen it" button and what it opens */
+.contact>summary.button{list-style:none;text-align:center;padding:11px 14px;border-radius:10px;background:var(--acc);color:var(--card);font-weight:600}
+.contact>summary::-webkit-details-marker{display:none}
+.contact>a.button{margin-top:10px}
+.contact form button{width:100%}
