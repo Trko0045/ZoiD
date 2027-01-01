@@ -1,6 +1,16 @@
 # Changelog
 
-## 0.56.0 (2027-01-01)
+## 0.59.0 (2027-01-01)
+Security and translation review
+- Home page FAQ now says a finder can also see the address if the owner chose that, and that an animal can be hidden (3 languages)
+- Polish: three confirmation texts no longer use male-only wording. Danish: one awkward sentence fixed
+- Removed an outdated sentence from the "Another animal?" box
+- The tag check page loads the current stylesheet again
+- No change to what the database does
+- New set-admins.sql: keep your admin list in the file and run it to make the list exact
+- make-admin.sql and remove-admin.sql unchanged. No change to the site or to setup.sql
+- make-admin.sql adds one admin and leaves the others. New remove-admin.sql removes one; the last admin can't be removed
+- No change to the site or to setup.sql
 - Each animal card: choose whether a scan shows the animal, and whether it shows your address. A missing animal is always shown
 - Admins can still turn a tag link off and on (0.55.0 had removed this)
 - Admin rights need a confirmed email. make-admin.sql now sets the whole admin list and removes everyone else
@@ -8,18 +18,19 @@
 - Each tag can be tied to its chip's factory ID: Read the tag (making it) or Check a tag > tap the tag
 - Check a tag shows whether the chip in your hand is the one that was saved
 - Needs Chrome on Android. Confirming a tag without it works as before
+- Database upgrade required
 - Scanning a tag's engraved QR code with a phone now opens the front page
 - Admin panel > Check a tag can read the QR code from a picture and shows whether the tag is genuine
 - Download the tag drawings and code list again before engraving: the QR address changed
 - Admin panel forgets shown links and chip passwords when you leave the screen
-- No database change
 - Each tag has its own chip password. Admins see it when writing or checking a tag; the owner sees it with the link, for 20 minutes
 - Tag writing steps include setting and removing the password in NFC Tools
 - Customers no longer write blank tags: "Send new link" and "Add a tag to their account" are gone. A lost tag is replaced by buying a new one
 - New tag check page (t.html) for admins: enter or scan an engraved code, see the tag and turn its link off or on
 - The engraved QR code now opens that page. Anyone else only reads that they must hold their phone to the tag
 - The laser list has a column with the QR address
-- No database change since 0.50.0
+
+## 0.50.0 (2027-01-01)
 - Every tag has a random code to engrave on it (ZD-XXXX-XXXX); existing tags get one too
 - Admin: "Check a tag" looks up a tag by its engraved code or number
 - Admin: download the codes of unsold tags as a list for the laser
