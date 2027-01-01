@@ -35,6 +35,7 @@ const HOME = {
   prev: ["Previous page", "Forrige side", "Poprzednia strona"],
   next: ["Next page", "Næste side", "Następna strona"],
   readMore: ["Read more", "Læs mere", "Czytaj więcej"],
+  privacy: ["Privacy notice", "Privatlivspolitik", "Polityka prywatności"],
   menuMissing: ["Missing animals", "Savnede dyr", "Zaginione zwierzęta"],
   menuNews: ["News", "Nyt", "Aktualności"],
   menuHow: ["How it works", "Sådan virker det", "Jak to działa"],

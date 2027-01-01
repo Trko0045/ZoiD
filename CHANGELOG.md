@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.51.0 (2027-01-01)
+- New tag check page (t.html) for admins: enter or scan an engraved code, see the tag and turn its link off or on
+- The engraved QR code now opens that page. Anyone else only reads that they must hold their phone to the tag
+- The laser list has a column with the QR address
+- No database change since 0.50.0
+- Every tag has a random code to engrave on it (ZD-XXXX-XXXX); existing tags get one too
+- Admin: "Check a tag" looks up a tag by its engraved code or number
+- Admin: download the codes of unsold tags as a list for the laser
+- Admin: the tag writing page explains the steps and draws the tag to engrave (code, QR code or both) as a file for the laser
+- Admin: "New link, same tag" replaces a copied or misused link on the same physical tag
+- Security: a turned-off tag can no longer be claimed by someone holding its link
+- Admin: resend the current tag link to its owner, who gets the setup steps again for 20 minutes
+- Admin: turn a tag link off and on again
+- Admin: the tag link actions are gathered under "Tag link"; "Send tag setup" is now "Send new link"
+- Database upgrade required
+- Pictures: stored in a folder with a random name, so picture links no longer contain the account ID. Existing pictures move when their owner next logs in
+- New privacy notice (privacy.html) in English, Danish and Polish, linked from the front page, sign-up, contact form and Missing page
+- Database upgrade required. Fill in your name, email and email service in docs/privacy.js
+- Security check: pages may only load the exact library versions they use
+- A picture path may not contain ".."
+- New private checklist: 2-database-private/SECURITY.md
+- Database upgrade
+
 ## 0.46.0 (2026-12-31)
 - Home page posts: three to a page with Previous and Next buttons, instead of adding older posts underneath
 - No database change

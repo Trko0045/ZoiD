@@ -11,6 +11,9 @@ Universal animal ID: a concept demo.
 - Report an animal missing and see where its tag was scanned
 - The home page shows how many animals are missing right now
 - A public Missing animals page with a counter, messages to owners with or without an account (deleted when the animal is found), categories by type of animal (30 days per report, renewable) and a printable poster with a QR code
+- Admins can resend, replace or turn off a tag link
+- Each tag has an engraved code; its QR code opens a check page (t.html) for admins
+- A privacy notice in three languages (fill in your details in docs/privacy.js)
 - Problem reports from customers, answered in an admin panel
 - "From ZoiD" posts on the home page, written, hidden or deleted in the admin panel, with an optional automatic delete date
 - Admin panel for customers, subscription requests and ready-made tags

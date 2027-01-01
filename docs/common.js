@@ -1,5 +1,5 @@
 "use strict";
-// Shared by the app (index.html) and the admin panel (admin.html)
+// Shared by the app (index.html), the admin panel (admin.html) and the tag check (t.html)
 
 // refuse to run inside someone else's frame (clickjacking)
 if (window.top !== window.self) { document.documentElement.replaceChildren(); throw new Error("framed"); }
@@ -90,7 +90,7 @@ document.addEventListener("visibilitychange", () => {
   else act(async () => { if (await endIdleLogin()) location.reload(); });
 });
 
-// target: which page to come back to ("1" = settings, "admin" = admin panel)
+// target: which page to come back to ("1" = settings, "admin" = admin panel, "check" = tag check)
 async function sendConfirmLink(email, target = "1") {
   check(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: appUrl + "?confirm=" + target, captchaToken: await captchaToken() } }));
   say(T("Check your email and press the link on this phone, in this browser."));

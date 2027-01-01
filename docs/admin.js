@@ -7,7 +7,8 @@ const STATES = {
 const SEARCH = {
   requests: "Name, email, phone, animal, chip number or tag number",
   customers: "Name, email, phone, animal, chip number or tag number",
-  sale: "Tag number",
+  sale: "Tag number or engraved code",
+  verify: "Engraved code or tag number (#12)",
   issues: "Name, email, phone, animal, chip number or words in the report"
 };
 let view = "customers";
@@ -36,7 +37,7 @@ async function allowed() {
 const guarded = fn => act(async () => { if (await allowed()) await fn(); });
 
 // ---------- overview ----------
-const DRAW = { customers: drawCustomers, requests: drawSubRequests, sale: drawSaleTags, issues: drawReports, posts: drawPosts };
+const DRAW = { verify: drawCheck, customers: drawCustomers, requests: drawSubRequests, sale: drawSaleTags, issues: drawReports, posts: drawPosts };
 
 async function openView(name) {
   if (name !== view) $("find").value = "";
@@ -75,6 +76,48 @@ function timeButtons(fn, target) {
   return [add("+1 month", 1), add("+1 year", 12), less("-1 month", -1), less("-1 year", -12)];
 }
 
+// The link on an animal's tag. It is only ever shown to the owner.
+function linkControls(a) {
+  const box = el("div", "", "group");
+  box.append(el("h4", T("Tag link")));
+  const call = (fn, on, done = "Saved.") => change(fn, { p_animal: a.id, p_on: on }, done);
+  const sent = "Sent. It is now on their animal card.";
+  const off = () => box.append(twoTap(btn(T("Turn link off"), null, "danger"),
+    () => call("admin_block_tag", true), "Tap again to turn it off"));
+  if (a.blocked) {
+    box.append(el("p", T("The link is off. Scanning the tag shows nothing."), "warning"),
+      btn(T("Turn link on"), () => call("admin_block_tag", false), "alt"));
+  }
+  if (a.tag_setup) {
+    box.append(el("p", T("New link sent. Waiting for the customer.")),
+      btn(T("Withdraw"), () => call("admin_tag_setup", false), "alt"));
+  } else if (a.resend) {
+    box.append(el("p", T("Current link sent again. Waiting for the customer.")),
+      btn(T("Withdraw"), () => call("admin_resend_link", false), "alt"));
+  } else {
+    // forgot or wiped tag: the same link. lost or copied: a new one, which replaces it.
+    if (!a.blocked && a.state !== "unpaid" && a.state !== "expired") {
+      box.append(btn(T("Resend current link"), () => call("admin_resend_link", true, sent), "wide"),
+        el("p", T("Forgotten or wiped tag. The link stays the same."), "mut"));
+    }
+    if (a.state === "subscribed") {
+      box.append(twoTap(btn(T("New link, same tag"), null, "wide"),
+          () => guarded(async () => {
+            check(await sb.rpc("admin_renew_link", { p_animal: a.id }));
+            await refresh();
+            say(T(sent));
+          }), "Tap again: the old link stops now"),
+        el("p", T("Copied or misused link. They write the new one to the same tag."), "mut"));
+      box.append(btn(T("Send new link"), () => call("admin_tag_setup", true, sent), "wide"),
+        el("p", T("Lost tag. They write another tag, which has no engraved code."), "mut"));
+    } else {
+      box.append(el("p", T("Add paid time to send a new link."), "mut"));
+    }
+  }
+  if (!a.blocked) off();
+  return box;
+}
+
 // ---------- customers and their animals ----------
 async function drawCustomers() {
   const list = check(await sb.rpc("admin_customers", { p_find: $("find").value.trim(), p_filter: $("filter").value }));
@@ -107,7 +150,7 @@ function animalRow(a) {
   const [label, tone] = a.tag ? STATES[a.state] : ["No tag linked", ""];
   top.append(el("strong", a.name), el("span", T(label), "badge " + tone));
   if (a.request) top.append(" ", el("span", T("Wants to subscribe"), "badge warn"));
-  row.append(top, el("p", [T(a.species), a.breed, a.chip && T("Chip ") + a.chip, a.tag && T("Tag #{n}", { n: a.tag })]
+  row.append(top, el("p", [T(a.species), a.breed, a.chip && T("Chip ") + a.chip, a.tag && T("Tag #{n}", { n: a.tag }), a.engraving]
     .filter(Boolean).join(" · "), "mut"));
   if (a.paid_until) row.append(el("p", T("Paid until {date}", { date: day(a.paid_until) })));
   if (!a.tag) {   // no payments or tag links before the card has a tag
@@ -115,16 +158,7 @@ function animalRow(a) {
     return row;
   }
   row.append(...timeButtons("admin_pay_animal", { p_animal: a.id }));
-  const setup = (on, done) => change("admin_tag_setup", { p_animal: a.id, p_on: on }, done);
-  if (a.tag_setup) {
-    row.append(el("p", T("Tag setup sent. Waiting for the customer.")),
-      btn(T("Withdraw"), () => setup(false, "Saved."), "alt"));
-  } else if (a.state === "subscribed") {
-    row.append(btn(T("Send tag setup"), () => setup(true, "Sent. It is now on their animal card."), "wide"));
-    row.append(el("p", T("Their current tag stops working when they confirm the new one."), "mut"));
-  } else {
-    row.append(el("p", T("Add paid time to send tag setup."), "mut"));
-  }
+  row.append(linkControls(a));
   return row;
 }
 
@@ -153,10 +187,49 @@ async function drawSaleTags() {
   fill($("saleList"), list.map(saleCard));
 }
 
+// ---------- is this one of our tags ----------
+const TAG_STATES = {
+  stock: ["Not sold yet", ""], account: ["On an account, not linked", "warn"],
+  linked: ["Linked to an animal", "good"], replaced: ["Replaced, no longer works", "warn"]
+};
+async function drawCheck() {
+  const find = $("find").value.trim();
+  if (!find) return $("checkList").replaceChildren();
+  const t = check(await sb.rpc("admin_check_tag", { p_code: find }));
+  if (!t) return $("checkList").replaceChildren(el("p", T("Not one of our tags."), "warning"));
+  const card = el("div", "", "card");
+  const [label, tone] = TAG_STATES[t.state];
+  card.append(el("h3", "#" + t.serial + " · " + t.engraving), el("span", T(label), "badge " + tone));
+  if (t.owner_name) card.append(el("p", [t.owner_name, t.email, t.phone].join(" · "), "mut"));
+  if (t.animal) card.append(el("p", t.animal));
+  if (t.state === "linked") {
+    card.append(linkControls({ id: t.animal_id, blocked: t.blocked, resend: t.resend, tag_setup: t.tag_setup,
+      state: t.paid ? "subscribed" : t.covered ? "grace" : "expired" }));
+  }
+  $("checkList").replaceChildren(card);
+}
+
+// Saves text made here as a file
+function download(name, type, text) {
+  const link = el("a");
+  link.href = URL.createObjectURL(new Blob([text], { type }));
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+// A list for the laser: tag number and the code to engrave, as text or as a QR code
+async function downloadCodes() {
+  const list = check(await sb.rpc("admin_sale_tags")).reverse();
+  download("zoid-codes.csv", "text/csv", "number,code,qr\n"
+    + list.map(t => [t.serial, t.engraving, checkLink(t.engraving)].join(",")).join("\n") + "\n");
+}
+$("codeList").onclick = () => guarded(downloadCodes);
+
 function saleCard(t) {
   const card = el("div", "", "card");
   card.append(el("h3", "#" + t.serial),
     el("span", T(t.written ? "Ready to sell" : "To be written"), "badge " + (t.written ? "good" : "warn")),
+    el("p", T("Engraved code: {code}", { code: t.engraving })),
     el("p", T("Months paid with this tag: {n}", { n: t.credit_months }), "mut"),
     ...timeButtons("admin_add_time", { p_serial: t.serial }));
   const actions = el("div", "", "group");
@@ -173,6 +246,51 @@ const makeTags = count => guarded(async () => {
   await openProgram(first);   // a new link is ready to be written
 });
 
+// ---------- the drawing to engrave: a 30 mm round tag ----------
+// The QR code opens our check page. Kept short, so the squares stay big enough to engrave.
+const checkLink = code => new URL("t.html", appUrl).href + "#" + code.slice(3).replace("-", "");
+function tagDrawing(code, style) {
+  const svg = (tag, attrs, text) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const k in attrs) node.setAttribute(k, attrs[k]);
+    if (text) node.textContent = text;
+    return node;
+  };
+  const words = (text, y, size) => svg("text", { x: 15, y, "font-size": size, "font-family": "Arial, sans-serif",
+    "font-weight": "bold", "text-anchor": "middle" }, text);
+  const drawing = svg("svg", { viewBox: "0 0 30 30", width: "30mm", height: "30mm" });
+  const edge = { fill: "none", stroke: "#f00", "stroke-width": 0.1 };
+  drawing.append(svg("circle", { cx: 15, cy: 15, r: 14.9, ...edge }), svg("circle", { cx: 15, cy: 3.2, r: 1.5, ...edge }));
+  if (style === "text") {
+    drawing.append(words("ZoiD", 11, 5), words(code.slice(0, 2), 17, 3.4), words(code.slice(3), 22, 3.4));
+    return drawing;
+  }
+  const qr = qrcode(0, "M");
+  qr.addData(checkLink(code));
+  qr.make();
+  const n = qr.getModuleCount(), size = style === "qr" ? 15.6 : 14.6, cell = size / n;
+  let squares = "";
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) if (qr.isDark(y, x)) squares += `M${x} ${y}h1v1h-1z`;
+  }
+  drawing.append(words("ZoiD", 8.4, 2.8),
+    svg("path", { d: squares, transform: `translate(${15 - size / 2} 9.6) scale(${cell})` }));
+  if (style === "both") drawing.append(words(code, 27, 2));
+  return drawing;
+}
+
+function drawMark() {
+  const preview = tagDrawing(current.engraving, $("markStyle").value);
+  preview.setAttribute("width", "220");
+  preview.setAttribute("height", "220");
+  preview.setAttribute("role", "img");
+  preview.setAttribute("aria-label", current.engraving);
+  $("markPreview").replaceChildren(preview);
+}
+$("markStyle").onchange = drawMark;
+$("markDownload").onclick = () => act(() => download(current.engraving + ".svg", "image/svg+xml",
+  new XMLSerializer().serializeToString(tagDrawing(current.engraving, $("markStyle").value))));
+
 // ---------- programming page ----------
 async function openProgram(serial) {
   const tag = check(await sb.rpc("admin_tag", { p_serial: serial }))[0];
@@ -180,8 +298,9 @@ async function openProgram(serial) {
   current = tag;
   say("");
   $("programTitle").textContent = T("Write tag #{n}", { n: tag.serial });
-  $("programWho").textContent = T("New tag, not sold yet. Write the number on the package.");
+  $("programWho").textContent = T("New tag, not sold yet. Engrave {code} on it and write the number on the package.", { code: tag.engraving });
   $("programLink").textContent = linkFor(tag.code);
+  drawMark();
   $("write").hidden = $("checkGroup").hidden = !hasNfc;
   $("noNfc").hidden = hasNfc;
   $("readResult").textContent = "";

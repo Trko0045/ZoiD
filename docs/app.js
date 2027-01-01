@@ -48,19 +48,37 @@ function getPosition() {
   });
 }
 
+// Pictures are in a folder with a random name. Accounts from before that also have one named after them.
+const photoFolders = () => [me.photo_folder, me.id];
 // Removes pictures no card uses (a failed save can leave one), so they don't take up the limit
-async function tidyPhotos(uid) {
+async function tidyPhotos() {
   const store = sb.storage.from("photos");
-  const files = check(await store.list(uid, { limit: 100 }));
-  const used = new Set(check(await sb.from("animals").select("photo_path")).map(a => a.photo_path));
-  const spare = files.map(f => uid + "/" + f.name).filter(path => !used.has(path));
-  if (spare.length) check(await store.remove(spare));
+  const used = new Set(check(await sb.from("animals").select("photo_path")).map(a => a.photo_path?.split("/").pop()));
+  for (const folder of photoFolders()) {
+    const files = check(await store.list(folder, { limit: 100 }));
+    const spare = files.filter(f => !used.has(f.name)).map(f => folder + "/" + f.name);
+    if (spare.length) check(await store.remove(spare));
+  }
+}
+// Moves older pictures out of the folder named after the account, so their links no longer show it
+async function movePhotos() {
+  if (!me.photo_folder) return;   // the database has not been upgraded yet
+  const store = sb.storage.from("photos");
+  const old = check(await sb.from("animals").select("id, photo_path"))
+    .filter(a => a.photo_path?.startsWith(me.id + "/"));
+  for (const a of old) {
+    const name = a.photo_path.slice(me.id.length + 1), path = me.photo_folder + "/" + name;
+    const moved = await store.move(a.photo_path, path);
+    // stopped half way last time: the file is already there and only the card needs the new path
+    if (moved.error && !check(await store.list(me.photo_folder, { limit: 100 })).some(f => f.name === name)) continue;
+    check(await sb.from("animals").update({ photo_path: path }).eq("id", a.id));
+  }
 }
 
-async function uploadPhoto(file, uid) {
-  await tidyPhotos(uid);
+async function uploadPhoto(file) {
+  await tidyPhotos();
   const blob = await shrink(file, 800);
-  const path = uid + "/" + crypto.randomUUID() + ".jpg";
+  const path = me.photo_folder + "/" + crypto.randomUUID() + ".jpg";
   check(await sb.storage.from("photos").upload(path, blob, { contentType: "image/jpeg" }));
   return path;
 }
@@ -83,6 +101,7 @@ async function showTag(code) {
   if (status === "unclaimed") return startActivation(code);
   if (status === "reserved") return say(T("This tag belongs to another account."), "err");
   if (status === "waiting") return say(T("This tag is not active yet."), "err");
+  if (status === "off") return say(T("This tag is turned off."), "err");
   if (status === "expired") return say(T("This tag has expired. If it is yours, renew the subscription to use it again."), "err");
   const a = check(await sb.rpc("get_tag", { p_code: code }))[0];
   if (!a) return say(T("This tag is not registered."), "err");
@@ -266,6 +285,7 @@ async function showPanel() {
   $("langSlot").append($("lang"));
   show("panel");
   openTab(tab);
+  await movePhotos().catch(console.error);   // a failure here must not stop the app
   await Promise.all([drawAnimals(), drawRequests(false), drawIssues(), drawAdminLink()]);
   await drawPending();
   clearInterval(timer);
@@ -283,7 +303,7 @@ async function drawAnimals() {
   check(await sb.rpc("expire_missing"));
   const list = check(await sb.from("animals").select("*").order("created_at"));
   check(await sb.rpc("expire_links"));
-  const tags = check(await sb.from("tags").select("serial, animal_id, for_animal"));
+  const tags = check(await sb.from("tags").select("serial, animal_id, for_animal, resend, blocked, renewed"));
   const waiting = check(await sb.from("sub_requests").select("id, animal_id, period"));
   const unused = tags.filter(t => !t.animal_id && !t.for_animal);
   $("animals").replaceChildren(...list.map(a => animalCard(a, tags.find(t => t.animal_id === a.id),
@@ -322,6 +342,11 @@ function group(title, ...children) {
 let setup = null;   // the animal and link being written
 let countdown;
 
+const TIME_OUT = {
+  new: "Time ran out. The link is deleted and anything written with it does not work.",
+  again: "Time ran out. The link is hidden again. Your tag still works.",
+  renewed: "Time ran out. The link is hidden again. Send us a report and we will send it once more.",
+};
 // Counts down the time left to confirm; the database enforces the same limit
 function startCountdown(seconds) {
   const end = Date.now() + seconds * 1000;
@@ -333,21 +358,44 @@ function startCountdown(seconds) {
       return;
     }
     clearInterval(countdown);
+    const { mode } = setup;
     setup = null;
     check(await sb.rpc("expire_links"));
     show("panel");
     await drawAnimals();
-    say(T("Time ran out. The link is deleted and anything written with it does not work."), "err");
+    say(T(TIME_OUT[mode]), "err");
   });
   clearInterval(countdown);
   countdown = setInterval(tick, 1000);
   tick();
 }
 
-// The link is not even fetched until the one-time rule is accepted
-function openSetup(a) {
+// A new tag, the link the tag already has (again), or a new link for the same tag (renewed)
+const SETUP_TEXT = {
+  new: {
+    setupRule: "You can only do this once. After you confirm, the link is hidden. An earlier tag for this animal stops working.",
+    setupLimit: "You have 20 minutes to write and confirm. After that the link is deleted.",
+    setupAcceptText: "I understand that this can only be done once.",
+    setupSureText: "I have written the correct tag. This can't be undone.",
+  },
+  again: {
+    setupRule: "This is the link your tag already has, so a tag that works keeps working. After you confirm, it is hidden again.",
+    setupLimit: "You have 20 minutes to write and confirm. After that the link is hidden again.",
+    setupAcceptText: "I will only write this link to a tag for my own animal.",
+    setupSureText: "I have written my tag.",
+  },
+  renewed: {
+    setupRule: "Your tag has a new link and the old one no longer works. Write the new link to the same tag.",
+    setupLimit: "You have 20 minutes to write and confirm. After that the link is hidden again.",
+    setupAcceptText: "I will only write this link to a tag for my own animal.",
+    setupSureText: "I have written my tag.",
+  },
+};
+// The link is not even fetched until the rule is accepted
+function openSetup(a, mode = "new") {
   clearInterval(countdown);
-  setup = { id: a.id, link: "" };
+  setup = { id: a.id, link: "", mode };
+  for (const [id, text] of Object.entries(SETUP_TEXT[mode])) $(id).textContent = T(text);
   say("");
   $("setupTitle").textContent = T("Set up the tag for {name}", { name: a.name });
   $("setupTerms").hidden = false;
@@ -451,14 +499,15 @@ function animalCard(a, tag, request) {
     group("Details", labelled("Notes (shown to finders)", notes), labelled("New picture", file), phoneLabel,
       btn(T("Save changes"), () => act(async () => {
         const changes = { notes: notes.value.trim(), show_phone: phone.checked };
-        if (file.files[0]) changes.photo_path = await uploadPhoto(file.files[0], a.owner);
+        if (file.files[0]) changes.photo_path = await uploadPhoto(file.files[0]);
         await updateAnimal(a, changes);
         if (changes.photo_path) await removePhoto(a.photo_path);
       }))),
     group("Missing", btn(T("Report missing"), () => openReport(a))),
     group("NFC tag",
       el("p", tag ? T("Tag #{n}", { n: tag.serial }) : T(a.tag_setup ? "Your tag setup is ready." : "No tag yet")),
-      ...(a.tag_setup ? [btn(T("Set up your tag"), () => openSetup(a))] : [])),
+      ...(tag?.blocked ? [el("p", T("This tag link is turned off. Send us a report if you did not expect this."), "warning")] : []),
+      ...(a.tag_setup || (tag?.resend && !tag.blocked) ? [btn(T("Set up your tag"), () => openSetup(a, a.tag_setup ? "new" : tag.renewed ? "renewed" : "again"))] : [])),
     subscriptionGroup(a, tag, request),
     group("Remove", el("p", T("Needs email confirmation."), "mut"), del));
   return card;
@@ -490,7 +539,7 @@ $("reportSend").onclick = () => act(async () => {
   const changes = { missing: true, missing_message: $("reportMessage").value.trim(), missing_phone: $("reportPhone").checked };
   $("reportSend").disabled = true;
   try {
-    if (lostFile.files[0]) changes.photo_path = await uploadPhoto(lostFile.files[0], a.owner);
+    if (lostFile.files[0]) changes.photo_path = await uploadPhoto(lostFile.files[0]);
     await updateAnimal(a, changes);
   } finally { $("reportSend").disabled = false; }
   show("panel");   // back to the card; the poster is a button there
@@ -721,7 +770,7 @@ onSubmit("animalForm", async (f, inputs) => {
   const animal = { name: f.name, species: f.species, breed: f.breed, sex: f.sex, born: f.born || null,
     colour: f.colour, chip: f.chip || null, notes: f.notes, show_phone: inputs.show_phone.checked };
   const file = inputs.photo.files[0];
-  if (file) animal.photo_path = await uploadPhoto(file, me.id);
+  if (file) animal.photo_path = await uploadPhoto(file);
   const res = await sb.rpc("add_animal", { p_animal: animal, p_tag: f.tag ? Number(f.tag) : null });
   if (res.error) { await removePhoto(animal.photo_path); throw res.error; }
   $("addBox").open = false;
@@ -761,11 +810,13 @@ twoTap($("deleteAccount"), async () => {
   if (await needConfirm()) return;
   // pictures first: once the account is gone, nothing may touch them
   const store = sb.storage.from("photos");
-  for (;;) {
-    const files = check(await store.list(me.id, { limit: 100 }));
-    if (!files.length) break;
-    const removed = check(await store.remove(files.map(x => me.id + "/" + x.name)));
-    if (!removed.length) break;
+  for (const folder of photoFolders()) {
+    for (;;) {
+      const files = check(await store.list(folder, { limit: 100 }));
+      if (!files.length) break;
+      const removed = check(await store.remove(files.map(x => folder + "/" + x.name)));
+      if (!removed.length) break;
+    }
   }
   check(await sb.rpc("delete_account"));
   clearInterval(timer);
@@ -801,6 +852,7 @@ async function start() {
   }
   if (localStorage.getItem(RESET)) return show("reset");
   if (confirmTarget === "admin") return location.replace("admin.html");
+  if (confirmTarget === "check") return location.replace("t.html");
   if (confirmTarget) tab = "settings";
   await showPanel();
   if (confirmTarget) { $("security").open = true; await drawSecurity(); }
