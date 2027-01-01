@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.62.0 (2027-01-01)
+## 0.63.0 (2027-01-01)
+- Check a tag (admin panel) scans the engraved QR code live with the camera. The camera starts when the
+  tab is opened and stops after a result or on leaving. Uploading a picture still works
 - Emails now hold a code instead of a link: sign-up, new password, email change and all confirmations.
   The code is typed into the page that asked, so no new tabs open
 - The site no longer accepts a login from a web address

@@ -19,6 +19,7 @@ let me = null, current = null;   // current = the tag on the programming page
 // ---------- who may be here ----------
 // Links and chip passwords do not stay in the page once their screen is left
 function forgetSecrets() {
+  stopCamera();
   stopReading();   // a waiting read must not act on the next screen
   current = null;
   $("programLink").textContent = $("programPassword").textContent = "";
@@ -219,45 +220,103 @@ async function drawCheck() {
   $("checkList").replaceChildren(card);
 }
 
-// ---------- scanning the engraved QR code from a picture ----------
+// ---------- scanning the engraved QR code, live or from a picture ----------
 // The code in a QR of ours, or null. Older tags point to t.html.
 function ourCode(text) {
   const [page, code] = text.split("#");
   const ours = ["home.html", "t.html"].some(name => page === new URL(name, appUrl).href);
   return ours && /^[A-Z0-9]{8}$/.test(code) ? code : null;
 }
-// The picture is read here on the phone and never uploaded. Small marks on large photos are
+const drawing = document.createElement("canvas");
+const brush = drawing.getContext("2d", { willReadFrequently: true });
+// The text of a QR code in a picture or video frame, or null
+function findQr(source, width, height, size) {
+  const scale = Math.min(1, size / Math.max(width, height));
+  drawing.width = Math.round(width * scale);
+  drawing.height = Math.round(height * scale);
+  brush.drawImage(source, 0, 0, drawing.width, drawing.height);
+  return jsQR(brush.getImageData(0, 0, drawing.width, drawing.height).data, drawing.width, drawing.height)?.data ?? null;
+}
+
+// Pictures and video are read here on the phone and never uploaded. Small marks on large photos are
 // easier to find at some sizes than others, so a few are tried.
 async function readQr(file) {
   const picture = await createImageBitmap(file);
-  const canvas = document.createElement("canvas");
-  const pen = canvas.getContext("2d", { willReadFrequently: true });
+  let text = null;
   for (const size of [1000, 1600, 600]) {
-    const scale = Math.min(1, size / Math.max(picture.width, picture.height));
-    canvas.width = Math.round(picture.width * scale);
-    canvas.height = Math.round(picture.height * scale);
-    pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
-    const found = jsQR(pen.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
-    if (found) { picture.close(); return found.data; }
+    text = findQr(picture, picture.width, picture.height, size);
+    if (text !== null) break;
   }
   picture.close();   // free the photo's memory
-  return null;
+  return text;
 }
-async function scanPicture(file) {
-  $("find").value = "";
-  $("checkList").replaceChildren();
-  const text = await readQr(file).catch(() => null);
-  if (text === null) return say(T("No QR code found. Take a closer, sharp picture, or type the code."), true);
+// What a scanned text says about the tag
+async function showScan(text) {
   const code = ourCode(text);
   if (!code) return $("checkList").replaceChildren(el("p", T("Not genuine: this QR code is not one of ours."), "warning"));
   $("find").value = code.slice(0, 4) + "-" + code.slice(4);
   await drawCheck();
+}
+const clearScan = () => { say(""); $("find").value = ""; $("checkList").replaceChildren(); };
+async function scanPicture(file) {
+  stopCamera();
+  clearScan();
+  const text = await readQr(file).catch(() => null);
+  if (text === null) return say(T("No QR code found. Take a closer, sharp picture, or type the code."), "err");
+  await showScan(text);
 }
 $("scanPicture").onchange = () => {
   const file = $("scanPicture").files[0];
   $("scanPicture").value = "";   // the same picture can be chosen again
   if (file) guarded(() => scanPicture(file));
 };
+
+// ---------- live camera ----------
+let camera = null, cameraRun = 0;   // a new run number cancels whatever was started before
+
+function stopCamera() {
+  cameraRun++;
+  camera?.getTracks().forEach(t => t.stop());
+  camera = null;
+  $("live").srcObject = null;
+  $("liveBox").hidden = true;
+  $("liveStart").hidden = false;
+}
+// the check screen is still the one being looked at
+const checking = () => !document.hidden && !$("admin").hidden && !$("verifyView").hidden;
+
+async function startCamera() {
+  stopCamera();
+  clearScan();
+  const run = cameraRun, video = $("live");
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia(
+      { video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+    // the screen may have been left while the phone asked for permission
+    if (run !== cameraRun || !checking()) return stream.getTracks().forEach(t => t.stop());
+    camera = video.srcObject = stream;
+    $("liveBox").hidden = false;
+    $("liveStart").hidden = true;
+    await video.play();
+  } catch (e) {
+    if (run !== cameraRun) return;   // stopped on purpose meanwhile
+    console.warn(e);
+    stopCamera();
+    return say(T("The camera is not available. Allow camera access, or upload a picture."), "err");
+  }
+  const look = () => {
+    if (run !== cameraRun) return;
+    if (!checking()) return stopCamera();
+    const text = video.videoWidth ? findQr(video, video.videoWidth, video.videoHeight, 1000) : null;
+    if (!text) return setTimeout(look, 200);
+    stopCamera();
+    guarded(() => showScan(text));
+  };
+  look();
+}
+$("liveStart").onclick = () => guarded(startCamera);
+$("liveStop").onclick = stopCamera;
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopCamera(); });
 
 // ---------- the chip's factory ID ----------
 const saveChip = (serial, uid, code) => sb.rpc("admin_save_chip", { p_serial: serial, p_uid: uid, p_code: code });
@@ -556,9 +615,12 @@ try {
 
 // ---------- start ----------
 for (const b of document.querySelectorAll("[data-view]")) {
-  b.onclick = () => guarded(() => openView(b.dataset.view));
+  b.onclick = () => guarded(async () => {
+    await openView(b.dataset.view);
+    if (b.dataset.view === "verify") await startCamera();   // live scanning is the default way to check
+  });
 }
-$("findForm").onsubmit = e => { e.preventDefault(); guarded(refresh); };
+$("findForm").onsubmit = e => { e.preventDefault(); stopCamera(); guarded(refresh); };
 for (const id of ["filter", "openOnly"]) $(id).onchange = () => guarded(refresh);
 $("newTag").onclick = () => makeTags(1);
 $("newTags").onclick = () => makeTags(10);

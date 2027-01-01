@@ -16,7 +16,7 @@ Universal animal ID: a concept demo.
 - Owners choose what a scan shows: the animal, phone number, address
 - Tag chips are password-protected against rewriting
 - Tags can be tied to the chip's factory ID, to tell copies apart
-- Each tag has an engraved code; its QR code opens the front page, and the admin panel can read it from a picture to check the tag
+- Each tag has an engraved code; its QR code opens the front page, and the admin panel can scan it live or from a picture to check the tag
 - A privacy notice in three languages (fill in your details in docs/privacy.js)
 - Problem reports from customers, answered in an admin panel
 - Unused accounts are deleted automatically (unconfirmed 3 days, free 8 months, others 365 days)

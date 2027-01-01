@@ -39,6 +39,7 @@ nav button[aria-current=true]{color:var(--acc)}
 #adminTimer button{width:auto;margin:0;padding:6px 12px}
 #admin,#program{padding-bottom:64px}
 #status.err{border-color:#c0392b}
+#live{display:block;width:100%;max-width:420px;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#000;margin-bottom:8px}
 .center{text-align:center}.big{font-size:2.6rem;margin:0}
 .wide{width:100%;margin-top:14px}.pet-button{width:100%;background:#e8873a;color:#fff;font-size:1.1rem}
 .pets{font-size:.88rem}
