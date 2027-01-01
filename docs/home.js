@@ -1,7 +1,7 @@
 "use strict";
 if (window.top !== window.self) { document.documentElement.replaceChildren(); throw new Error("framed"); }
 // Old tag or email links that land here are passed on to the app
-if (/^#(t=|access_token|error)/.test(location.hash)) location.replace("./" + location.search + location.hash);
+if (/^#t=/.test(location.hash)) location.replace("./" + location.search + location.hash);
 
 const $ = id => document.getElementById(id);
 const LANGS = ["en", "da", "pl"];

@@ -10,7 +10,7 @@ function say(text, kind = "ok") {
   if (text) scrollTo(0, 0);
 }
 // Logged in: the same login the app keeps. One left unused for 30 days does not count (see common.js).
-const sb = supabase.createClient(ZIO_CONFIG.url, ZIO_CONFIG.key);
+const sb = supabase.createClient(ZIO_CONFIG.url, ZIO_CONFIG.key, { auth: { detectSessionInUrl: false } });
 let account = null;   // { name, phone } when logged in
 let mine = new Set();   // ids of the logged-in user's own animals
 async function session() {

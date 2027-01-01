@@ -563,8 +563,7 @@ for (const id of ["filter", "openOnly"]) $(id).onchange = () => guarded(refresh)
 $("newTag").onclick = () => makeTags(1);
 $("newTags").onclick = () => makeTags(10);
 $("gateConfirm").onclick = () => act(async () => {
-  await sendConfirmLink(me.email, "admin");
-  say(T("Check your email and press the link on this phone, in this browser."));
+  await sendConfirmCode(me.email);
 });
 
 // Shows how long the panel stays open, and closes it when the time is up
@@ -579,6 +578,8 @@ async function tickAdmin() {
 }
 setInterval(() => act(tickAdmin), 1000);
 // A new email confirmation starts a new 10 minutes, in this tab too
-$("extend").onclick = () => act(() => sendConfirmLink(me.email, "admin"));
+$("extend").onclick = () => act(() => sendConfirmCode(me.email));
+// after a code: open the panel if it was closed; otherwise stay on the same screen
+onConfirmed = () => { if (!$("gate").hidden) return guarded(() => openView(view)); };
 
-act(async () => { await endIdleLogin(); await guarded(() => openView("customers")); });
+act(async () => { await endIdleLogin(); if (!await resumeCode()) await guarded(() => openView("customers")); });

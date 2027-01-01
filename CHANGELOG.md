@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.61.0 (2027-01-01)
+## 0.62.0 (2027-01-01)
+- Emails now hold a code instead of a link: sign-up, new password, email change and all confirmations.
+  The code is typed into the page that asked, so no new tabs open
+- The site no longer accepts a login from a web address
+- Needs the new email templates in Supabase (see SETUP.txt). Links in older emails no longer work
 - Fixed: an account with paid time saved on a tag could be deleted as unused
 - Scanning a tag or returning to an open app while logged in now counts as activity
 - Accounts are deleted automatically: unconfirmed after 3 days, free after 8 months without use, others after 365 days.
@@ -8,8 +12,6 @@
 - Leftover pictures of deleted accounts are removed when an admin opens the panel
 - The scheduler's log is trimmed daily
 - Privacy notice and FAQ state the new storage times (3 languages)
-
-## 0.59.0 (2027-01-01)
 Security and translation review
 - Home page FAQ now says a finder can also see the address if the owner chose that, and that an animal can be hidden (3 languages)
 - Polish: three confirmation texts no longer use male-only wording. Danish: one awkward sentence fixed
@@ -32,10 +34,10 @@ Security and translation review
 - Each tag has its own chip password. Admins see it when writing or checking a tag; the owner sees it with the link, for 20 minutes
 - Tag writing steps include setting and removing the password in NFC Tools
 - Customers no longer write blank tags: "Send new link" and "Add a tag to their account" are gone. A lost tag is replaced by buying a new one
+- Database upgrade required
 - New tag check page (t.html) for admins: enter or scan an engraved code, see the tag and turn its link off or on
 - The engraved QR code now opens that page. Anyone else only reads that they must hold their phone to the tag
 - The laser list has a column with the QR address
-
 
 ## 0.50.0 (2027-01-01)
 - Every tag has a random code to engrave on it (ZD-XXXX-XXXX); existing tags get one too

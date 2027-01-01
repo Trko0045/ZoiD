@@ -1,20 +1,11 @@
 "use strict";
 // The customer app and the page a finder sees
-// The bare site address shows the home page. Tag links, email links and #app open the app.
+// The bare site address shows the home page. Tag links and #app open the app.
 if (!location.hash && !location.search) location.replace("home.html");
-// read the address before supabase-js clears it (email links return here)
-const returned = new URLSearchParams(location.hash.slice(1));
-const query = new URLSearchParams(location.search);
 const wantsSignup = location.hash === "#signup";
 const here = location.origin + location.pathname;
-const confirmedPage = appUrl + "?confirmed=1";   // email links come back to the app itself
 const POLL_MS = 20000;  // how often an open app looks for new requests
 const PENDING = "zoidActivate";   // code of a scanned tag that is waiting to be activated
-const confirmTarget = query.get("confirm");
-const justConfirmed = query.has("confirmed");
-// Remembered, so that closing the page doesn't skip the new-password step
-const RESET = "zoidMustReset";
-if (query.has("reset") || returned.get("type") === "recovery") localStorage.setItem(RESET, "1");
 let map, markers, timer, tagCode = "", me = null, tab = "animals";
 const openRows = new Set();
 let seen = null;   // ids of requests already shown
@@ -235,14 +226,6 @@ $("contactForm").onsubmit = async e => {
   } catch (err) { $("sent").textContent = T("Not sent: ") + errorText(err); }
   button.disabled = false;
 };
-
-// "Check your email" screen, so it can't be missed
-function showMail(email, text) {
-  say("");
-  $("mailText").textContent = T(text);
-  $("mailTo").textContent = email;
-  show("checkmail");
-}
 
 async function needConfirm() {
   if (await confirmedMinutes()) return false;
@@ -775,21 +758,27 @@ const onSubmit = (id, fn) => { $(id).onsubmit = e => { e.preventDefault(); submi
 
 // passwords are read directly, so spaces in them are kept
 onSubmit("loginForm", async (f, inputs) => {
-  check(await sb.auth.signInWithPassword({ email: f.email, password: inputs.password.value, options: { captchaToken: await captchaToken() } }));
+  const res = await sb.auth.signInWithPassword({ email: f.email, password: inputs.password.value, options: { captchaToken: await captchaToken() } });
+  if (res.error?.code === "email_not_confirmed") {   // send a new code and let them finish
+    const again = await sb.auth.resend({ type: "signup", email: f.email, options: { captchaToken: await captchaToken() } });
+    waitForCode("signup", [f.email]);   // an earlier code still works if a new one can't be sent yet
+    return check(again);
+  }
+  check(res);
   await showPanel();
 });
 $("forgot").onclick = () => act(async () => {
   const input = $("loginForm").elements.email;
   if (!input.value || !input.checkValidity()) return say(T("Type your email first."), "err");
   const email = input.value.trim();
-  check(await sb.auth.resetPasswordForEmail(email, { redirectTo: appUrl + "?reset=1", captchaToken: await captchaToken() }));
-  showMail(email, "If this email has an account, we sent a link to choose a new password.");
+  check(await sb.auth.resetPasswordForEmail(email, { captchaToken: await captchaToken() }));
+  waitForCode("reset", [email]);
 });
 onSubmit("signupForm", async (f, inputs) => {
   const data = { ...f }, { email } = f;   // the rest becomes the profile
   delete data.email; delete data.password;
-  const res = check(await sb.auth.signUp({ email, password: inputs.password.value, options: { data, emailRedirectTo: confirmedPage, captchaToken: await captchaToken() } }));
-  if (!res.session) return showMail(email, "We sent you a confirmation link. Press it to finish creating your account.");
+  const res = check(await sb.auth.signUp({ email, password: inputs.password.value, options: { data, captchaToken: await captchaToken() } }));
+  if (!res.session) return waitForCode("signup", [email]);
   await showPanel();
 });
 onSubmit("animalForm", async (f, inputs) => {
@@ -823,15 +812,17 @@ onSubmit("resetForm", async (f, inputs) => {
 });
 onSubmit("emailForm", async f => {
   if (await needConfirm()) return;
-  check(await sb.auth.updateUser({ email: f.email }, { emailRedirectTo: confirmedPage }));
-  say(T("Check both your old and new inbox and press the link in each."));
+  const next = f.email.trim().toLowerCase();
+  check(await sb.auth.updateUser({ email: next }));
+  waitForCode("email", [me.email, next]);   // one code to the old address, one to the new
 });
 onSubmit("passwordForm", async (f, inputs) => {
   if (await needConfirm()) return;
   check(await sb.auth.updateUser({ password: inputs.password.value }));
   say(T("Password changed."));
 });
-$("unlock").onclick = () => act(() => sendConfirmLink(me.email));
+$("unlock").onclick = () => act(() => sendConfirmCode(me.email));
+onConfirmed = drawSecurity;
 
 twoTap($("deleteAccount"), async () => {
   if (await needConfirm()) return;
@@ -866,25 +857,19 @@ async function start() {
   await endIdleLogin();
   const { data } = await sb.auth.getSession();
   if (location.hash !== "#app") history.replaceState(null, "", here + "#app");   // a reload stays in the app
-  if (returned.has("error") || returned.has("error_description")) {
-    localStorage.removeItem(RESET);
-    say(T("The link has expired or was already used. Try logging in, or ask for a new link."), "err");
-  } else if (returned.has("message")) {
-    say(T("One link confirmed. Now press the link sent to your other email address."));
-  }
+  if (await resumeCode()) return;
   if (!data.session) {
     localStorage.removeItem(RESET);
-    if (justConfirmed && $("status").hidden) say(T("Email confirmed. You can now log in."));
     return show(wantsSignup ? "signup" : "login");
   }
   await stillUsed();
   if (localStorage.getItem(RESET)) return show("reset");
-  if (confirmTarget === "admin") return location.replace("admin.html");
-  if (confirmTarget === "check") return location.replace("t.html");
-  if (confirmTarget) tab = "settings";
+  const unlocked = justDone === "confirm" || justDone === "email";
+  if (unlocked) tab = "settings";
   await showPanel();
-  if (confirmTarget) { $("security").open = true; await drawSecurity(); }
-  if (justConfirmed && !returned.has("error") && !returned.has("message")) say(T("Email confirmed. Welcome!"));
+  if (unlocked) { $("security").open = true; await drawSecurity(); }
+  if (justDone === "signup") say(T("Email confirmed. Welcome!"));
+  if (justDone === "email") say(T("Your email is changed."));
 }
 document.addEventListener("visibilitychange", refresh);   // catch up on return
 addEventListener("hashchange", () => { if (location.hash.startsWith("#t=")) location.reload(); });

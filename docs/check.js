@@ -1,7 +1,6 @@
 "use strict";
 // Where an engraved QR code leads. Visitors see only the text on the page; the database
 // answers a lookup for confirmed admins only.
-const CHECK = "zoidCheck";   // the code waiting while an admin confirms by email
 const STATES = {
   stock: ["Not sold yet", ""], account: ["On an account, not linked", "warn"],
   linked: ["Linked to an animal", "good"], replaced: ["Replaced, no longer works", "warn"]
@@ -10,7 +9,7 @@ let closer;
 
 // Only letters, numbers, # and - are taken from the address
 const clean = text => text.replace(/[^A-Za-z0-9#-]/g, "").slice(0, 20);
-const scanned = () => clean(location.hash.startsWith("#access_token") ? "" : location.hash.slice(1));
+const scanned = () => clean(location.hash.slice(1));
 
 async function start() {
   clearTimeout(closer);
@@ -22,8 +21,7 @@ async function start() {
   if (!seconds) return show("gate");
   closer = setTimeout(() => act(start), seconds * 1000);   // nothing stays on screen afterwards
   show("lookup");
-  const waiting = scanned() || clean(localStorage.getItem(CHECK) || "");
-  localStorage.removeItem(CHECK);
+  const waiting = scanned();
   if (waiting) { $("find").value = waiting; await lookUp(); }
 }
 
@@ -55,8 +53,8 @@ async function lookUp() {
 $("findForm").onsubmit = e => { e.preventDefault(); act(lookUp); };
 $("gateConfirm").onclick = () => act(async () => {
   const { data } = await sb.auth.getSession();
-  if (scanned()) localStorage.setItem(CHECK, scanned());
-  await sendConfirmLink(data.session.user.email, "check");
+  await sendConfirmCode(data.session.user.email);
 });
 addEventListener("hashchange", () => act(start));
-addEventListener("DOMContentLoaded", () => act(async () => { await endIdleLogin(); await start(); }));
+onConfirmed = () => start();
+addEventListener("DOMContentLoaded", () => act(async () => { await endIdleLogin(); if (!await resumeCode()) await start(); }));

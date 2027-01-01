@@ -6,7 +6,8 @@ if (window.top !== window.self) { document.documentElement.replaceChildren(); th
 
 const $ = id => document.getElementById(id);
 const appUrl = new URL("./", location.href).href;   // the address NFC tags point to
-const sb = supabase.createClient(ZIO_CONFIG.url, ZIO_CONFIG.key);
+// A login is never taken from the address, so a link can't put someone into another account
+const sb = supabase.createClient(ZIO_CONFIG.url, ZIO_CONFIG.key, { auth: { detectSessionInUrl: false } });
 
 // All user text goes through textContent, never HTML
 function el(tag, text, cls) { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; }
@@ -23,7 +24,8 @@ function say(text, kind = "ok") {
 // Server errors are in English: show our own translated text instead
 const ERRORS = {
   invalid_credentials: "Wrong email or password.",
-  email_not_confirmed: "Your email is not confirmed yet. Open the email we sent you and press the link.",
+  email_not_confirmed: "Your email is not confirmed yet.",
+  otp_expired: "That code is wrong or has expired.",
   over_email_send_rate_limit: "Please wait a minute before asking for another email.",
   over_request_rate_limit: "Too many attempts. Wait a few minutes and try again.",
   user_already_exists: "This email already has an account. Log in or use Forgot password.",
@@ -83,7 +85,7 @@ const markSeen = () => localStorage.setItem(SEEN, Date.now());
 async function endIdleLogin() {
   const last = Number(localStorage.getItem(SEEN));
   const { data } = await sb.auth.getSession();
-  // a fresh email link is a new login, however long ago the last visit was
+  // a fresh email code is a new login, however long ago the last visit was
   const idle = data.session && last && Date.now() - last > IDLE_DAYS * 864e5 && !await confirmedSeconds();
   if (idle) await sb.auth.signOut({ scope: "local" });
   markSeen();
@@ -94,10 +96,107 @@ document.addEventListener("visibilitychange", () => {
   else act(async () => { if (await endIdleLogin()) location.reload(); });
 });
 
-// target: which page to come back to ("1" = settings, "admin" = admin panel, "check" = tag check)
-async function sendConfirmLink(email, target = "1") {
-  check(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: appUrl + "?confirm=" + target, captchaToken: await captchaToken() } }));
-  say(T("Check your email and press the link on this phone, in this browser."));
+// ---------- codes from emails ----------
+// Every confirmation is a code typed into the page that asked for it; emails hold no links.
+// What is waited for is remembered for an hour, as phones may reload the page while the email is read.
+const CODE = "zoidCode", DONE = "zoidDone", RESET = "zoidMustReset";
+let codeBack = "";   // the screen to return to, when it is still there
+let onConfirmed = () => {};   // set by a page that needs to redraw after a confirmation
+
+// what was just confirmed, if the page reloaded because of it
+const justDone = sessionStorage.getItem(DONE);
+sessionStorage.removeItem(DONE);
+
+function pendingCode() {
+  try {
+    const p = JSON.parse(localStorage.getItem(CODE));
+    if (p && Date.now() - p.at < 36e5) return p;
+  } catch {}
+  localStorage.removeItem(CODE);
+  return null;
+}
+
+// kind: signup, reset, confirm or email. emails: one code is asked for each, in order.
+function waitForCode(kind, emails) {
+  localStorage.setItem(CODE, JSON.stringify({ kind, emails, at: Date.now() }));
+  codeBack = document.querySelector("body > section:not([hidden])")?.id || "";
+  showCode();
+}
+
+// True if a code is waited for and its screen is now shown. Call when a page opens.
+async function resumeCode() {
+  const p = pendingCode();
+  if (!p) return false;
+  const { data } = await sb.auth.getSession();
+  const loggedIn = !!data.session, needsLogin = p.kind === "confirm" || p.kind === "email";
+  if (loggedIn !== needsLogin) { localStorage.removeItem(CODE); return false; }
+  showCode();
+  return true;
+}
+
+function showCode(accepted = false) {
+  const p = pendingCode();
+  if (!p) return;
+  say("");
+  $("code")?.remove();
+  const section = el("section"), form = el("form", "", "card center"), input = el("input");
+  section.id = "code";
+  input.inputMode = "numeric";
+  input.autocomplete = "one-time-code";
+  input.required = true;
+  input.maxLength = 12;
+  const label = el("label", T("Code from the email"));
+  label.append(input);
+  const sent = p.kind === "reset" ? "If this email has an account, we sent a code to {email}." : "We sent a code to {email}.";
+  form.append(el("h2", T("Check your email")));
+  if (accepted) form.append(el("p", T("First code accepted. Now the code sent to your other address.")));
+  form.append(el("p", T(sent, { email: p.emails[0] })), label,
+    el("p", T("It can take a few minutes. Also look in your spam folder."), "mut"),
+    el("button", T("Confirm")), btn(T("Cancel"), closeCode, "alt"));
+  form.onsubmit = e => { e.preventDefault(); act(() => useCode(input.value.replace(/\s/g, ""))); };
+  section.append(form);
+  $("status").after(section);
+  show("code");
+  input.focus();
+}
+
+// Back to where the user was
+function closeCode() {
+  localStorage.removeItem(CODE);
+  say("");
+  if (!codeBack) return location.reload();
+  $("code")?.remove();
+  show(codeBack);
+}
+
+async function useCode(token) {
+  const p = pendingCode();
+  if (!p) return closeCode();
+  if (!/^[0-9]{6,10}$/.test(token)) return say(T("That code is wrong or has expired."), "err");
+  const type = p.kind === "reset" ? "recovery" : p.kind === "email" ? "email_change" : "email";
+  check(await sb.auth.verifyOtp({ email: p.emails[0], token, type }));
+  p.emails.shift();
+  if (p.emails.length) {
+    localStorage.setItem(CODE, JSON.stringify(p));
+    return showCode(true);
+  }
+  localStorage.removeItem(CODE);
+  // a confirmation on a screen that is still there needs no reload
+  if (p.kind === "confirm" && codeBack) {
+    $("code").remove();
+    show(codeBack);
+    return onConfirmed();
+  }
+  if (p.kind === "reset") localStorage.setItem(RESET, "1");   // closing the page doesn't skip the new password
+  if (p.kind === "email") await sb.auth.refreshSession();
+  sessionStorage.setItem(DONE, p.kind);
+  location.reload();
+}
+
+// Unlocks major actions for 10 minutes
+async function sendConfirmCode(email) {
+  check(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, captchaToken: await captchaToken() } }));
+  waitForCode("confirm", [email]);
 }
 
 // Runs an action and shows its error, if any
