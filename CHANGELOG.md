@@ -1,6 +1,21 @@
 # Changelog
 
-## 0.51.0 (2027-01-01)
+## 0.56.0 (2027-01-01)
+- Each animal card: choose whether a scan shows the animal, and whether it shows your address. A missing animal is always shown
+- Admins can still turn a tag link off and on (0.55.0 had removed this)
+- Admin rights need a confirmed email. make-admin.sql now sets the whole admin list and removes everyone else
+- Database upgrade required. Run setup.sql, then make-admin.sql
+- Each tag can be tied to its chip's factory ID: Read the tag (making it) or Check a tag > tap the tag
+- Check a tag shows whether the chip in your hand is the one that was saved
+- Needs Chrome on Android. Confirming a tag without it works as before
+- Scanning a tag's engraved QR code with a phone now opens the front page
+- Admin panel > Check a tag can read the QR code from a picture and shows whether the tag is genuine
+- Download the tag drawings and code list again before engraving: the QR address changed
+- Admin panel forgets shown links and chip passwords when you leave the screen
+- No database change
+- Each tag has its own chip password. Admins see it when writing or checking a tag; the owner sees it with the link, for 20 minutes
+- Tag writing steps include setting and removing the password in NFC Tools
+- Customers no longer write blank tags: "Send new link" and "Add a tag to their account" are gone. A lost tag is replaced by buying a new one
 - New tag check page (t.html) for admins: enter or scan an engraved code, see the tag and turn its link off or on
 - The engraved QR code now opens that page. Anyone else only reads that they must hold their phone to the tag
 - The laser list has a column with the QR address
@@ -11,17 +26,24 @@
 - Admin: the tag writing page explains the steps and draws the tag to engrave (code, QR code or both) as a file for the laser
 - Admin: "New link, same tag" replaces a copied or misused link on the same physical tag
 - Security: a turned-off tag can no longer be claimed by someone holding its link
+- Database upgrade required
+
+## 0.49.0 (2027-01-01)
 - Admin: resend the current tag link to its owner, who gets the setup steps again for 20 minutes
 - Admin: turn a tag link off and on again
 - Admin: the tag link actions are gathered under "Tag link"; "Send tag setup" is now "Send new link"
 - Database upgrade required
+
+## 0.48.0 (2026-12-31)
 - Pictures: stored in a folder with a random name, so picture links no longer contain the account ID. Existing pictures move when their owner next logs in
 - New privacy notice (privacy.html) in English, Danish and Polish, linked from the front page, sign-up, contact form and Missing page
 - Database upgrade required. Fill in your name, email and email service in docs/privacy.js
+
+## 0.47.0 (2026-12-31)
 - Security check: pages may only load the exact library versions they use
 - A picture path may not contain ".."
 - New private checklist: 2-database-private/SECURITY.md
-- Database upgrade
+- Database upgrade required
 
 ## 0.46.0 (2026-12-31)
 - Home page posts: three to a page with Previous and Next buttons, instead of adding older posts underneath

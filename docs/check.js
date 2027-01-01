@@ -35,6 +35,7 @@ async function lookUp() {
   const card = el("div", "", "card");
   const [label, tone] = STATES[t.state];
   card.append(el("h3", "#" + t.serial + " \u00b7 " + t.engraving), el("span", T(label), "badge " + tone));
+  card.append(el("p", T("Chip password: {password}", { password: t.password })));
   if (t.animal) card.append(el("p", t.animal));
   if (t.owner_name) card.append(el("p", [t.owner_name, t.email, t.phone].join(" \u00b7 "), "mut"));
   if (t.state === "linked") {
@@ -42,7 +43,8 @@ async function lookUp() {
       check(await sb.rpc("admin_block_tag", { p_animal: t.animal_id, p_on: on }));
       await lookUp();
     });
-    card.append(el("p", T(t.covered ? "Subscription: a scan shows the animal." : "No subscription: a scan shows nothing.")));
+    card.append(el("p", T(!t.covered ? "No subscription: a scan shows nothing."
+      : t.visible ? "Subscription: a scan shows the animal." : "The owner has hidden this tag.")));
     if (t.blocked) card.append(el("p", T("The link is off. Scanning the tag shows nothing."), "warning"),
       btn(T("Turn link on"), () => set(false), "alt"));
     else card.append(twoTap(btn(T("Turn link off"), null, "danger"), () => set(true), "Tap again to turn it off"));

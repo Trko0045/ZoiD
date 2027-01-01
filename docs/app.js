@@ -102,6 +102,7 @@ async function showTag(code) {
   if (status === "reserved") return say(T("This tag belongs to another account."), "err");
   if (status === "waiting") return say(T("This tag is not active yet."), "err");
   if (status === "off") return say(T("This tag is turned off."), "err");
+  if (status === "hidden") return say(T("The owner has hidden this tag."), "err");
   if (status === "expired") return say(T("This tag has expired. If it is yours, renew the subscription to use it again."), "err");
   const a = check(await sb.rpc("get_tag", { p_code: code }))[0];
   if (!a) return say(T("This tag is not registered."), "err");
@@ -118,6 +119,7 @@ async function showTag(code) {
     link.href = "tel:" + a.phone.replace(/[^0-9+]/g, "");
     box.append(link);
   }
+  if (a.address) box.append(el("p", T("Owner's address: ") + a.address));
   show("found");
   const form = $("contactForm");
   form.hidden = true;
@@ -328,7 +330,7 @@ async function drawAnimals() {
   $("full").hidden = canAdd;
   $("fullText").textContent = T(tagless.length
     ? "First give every animal a ZoiD tag. Then a new tag lets you add another animal."
-    : "Each extra animal needs its own ZoiD tag. Buy one and hold your phone to it, or wait for us to add it to your account.");
+    : "Each extra animal needs its own ZoiD tag. Buy one and hold your phone to it.");
 }
 
 const labelled = (text, input) => { const l = el("label", T(text)); l.append(input); return l; };
@@ -376,20 +378,28 @@ const SETUP_TEXT = {
     setupRule: "You can only do this once. After you confirm, the link is hidden. An earlier tag for this animal stops working.",
     setupLimit: "You have 20 minutes to write and confirm. After that the link is deleted.",
     setupAcceptText: "I understand that this can only be done once.",
-    setupSureText: "I have written the correct tag. This can't be undone.",
+    setupSureText: "I have written the correct tag and set its password. This can't be undone.",
   },
   again: {
     setupRule: "This is the link your tag already has, so a tag that works keeps working. After you confirm, it is hidden again.",
     setupLimit: "You have 20 minutes to write and confirm. After that the link is hidden again.",
     setupAcceptText: "I will only write this link to a tag for my own animal.",
-    setupSureText: "I have written my tag.",
+    setupSureText: "I have written my tag and set its password.",
   },
   renewed: {
     setupRule: "Your tag has a new link and the old one no longer works. Write the new link to the same tag.",
     setupLimit: "You have 20 minutes to write and confirm. After that the link is hidden again.",
     setupAcceptText: "I will only write this link to a tag for my own animal.",
-    setupSureText: "I have written my tag.",
+    setupSureText: "I have written my tag and set its password.",
   },
+};
+// The chip is password-protected: a protected one is opened first, and closed again afterwards
+const PW_STEPS = {
+  new: ["Write the link to the tag first.", "In the free app NFC Tools choose Other, then Set password.",
+    "Type the password above and hold the phone to the tag."],
+  protected: ["In the free app NFC Tools choose Other, then Remove password, type the password above and hold the tag. Skip this if the tag has none.",
+    "Choose Write, Add a record, URL. Paste the link and write it to the tag.",
+    "Choose Other, then Set password, type the same password and hold the tag again."],
 };
 // The link is not even fetched until the rule is accepted
 function openSetup(a, mode = "new") {
@@ -402,7 +412,7 @@ function openSetup(a, mode = "new") {
   $("setupSteps").hidden = true;
   $("setupAccept").checked = $("setupSure").checked = false;
   $("setupShow").disabled = $("setupConfirm").disabled = true;
-  $("setupLink").textContent = $("setupResult").textContent = "";
+  $("setupLink").textContent = $("setupPassword").textContent = $("setupResult").textContent = "";
   show("setup");
   scrollTo(0, 0);
 }
@@ -411,14 +421,20 @@ $("setupShow").onclick = () => act(async () => {
   const tag = check(await sb.rpc("my_tag_link", { p_animal: setup.id }))[0];
   setup.link = linkFor(tag.code);
   $("setupLink").textContent = setup.link;
-  $("setupWrite").hidden = $("setupCheck").hidden = !hasNfc;
-  $("setupNoNfc").hidden = hasNfc;
+  const fresh = setup.mode === "new";   // only a blank chip can be written from here
+  $("setupWrite").hidden = !hasNfc || !fresh;
+  $("setupCheck").hidden = !hasNfc;
+  $("setupNoNfc").hidden = hasNfc || !fresh;
+  setup.password = tag.password;
+  $("setupPassword").textContent = tag.password;
+  $("setupPwSteps").replaceChildren(...PW_STEPS[fresh ? "new" : "protected"].map(text => el("li", T(text))));
   $("setupTerms").hidden = true;
   $("setupSteps").hidden = false;
   startCountdown(tag.seconds_left);
 });
 $("setupWrite").onclick = () => act(() => writeTag(setup.link));
 $("setupCopy").onclick = () => act(() => copyLink(setup.link));
+$("setupCopyPassword").onclick = () => act(() => copyText(setup.password, "Password copied."));
 $("setupRead").onclick = () => act(() => checkTag(setup.link, $("setupResult")));
 $("setupSure").onchange = () => { $("setupConfirm").disabled = !$("setupSure").checked; };
 $("setupClose").onclick = () => { setup = null; show("panel"); };
@@ -485,7 +501,9 @@ function animalCard(a, tag, request) {
   const notes = el("textarea"); notes.value = a.notes || ""; notes.maxLength = 300;
   const file = el("input"); file.type = "file"; file.accept = "image/*";
   const phone = el("input"); phone.type = "checkbox"; phone.checked = a.show_phone;
-  const phoneLabel = el("label"); phoneLabel.append(phone, T("Show my phone number to finders"));
+  const option = (box, text) => { const label = el("label"); label.append(box, T(text)); return label; };
+  const address = el("input"); address.type = "checkbox"; address.checked = a.show_address;
+  const visible = el("input"); visible.type = "checkbox"; visible.checked = a.show_scan;
   const del = twoTap(btn(T("Delete animal"), null, "danger"), async () => {
     if (await needConfirm()) return;
     const gone = check(await sb.from("animals").delete().eq("id", a.id).select("id"));
@@ -496,9 +514,13 @@ function animalCard(a, tag, request) {
   });
 
   card.append(
-    group("Details", labelled("Notes (shown to finders)", notes), labelled("New picture", file), phoneLabel,
+    group("Details", labelled("Notes (shown to finders)", notes), labelled("New picture", file),
+      option(visible, "Show this animal when the tag is scanned"), option(phone, "Show my phone number to finders"),
+      option(address, "Show my address to finders"),
+      el("p", T("A missing animal is always shown on a scan."), "mut"),
       btn(T("Save changes"), () => act(async () => {
-        const changes = { notes: notes.value.trim(), show_phone: phone.checked };
+        const changes = { notes: notes.value.trim(), show_phone: phone.checked,
+          show_address: address.checked, show_scan: visible.checked };
         if (file.files[0]) changes.photo_path = await uploadPhoto(file.files[0]);
         await updateAnimal(a, changes);
         if (changes.photo_path) await removePhoto(a.photo_path);
@@ -768,7 +790,8 @@ onSubmit("signupForm", async (f, inputs) => {
 });
 onSubmit("animalForm", async (f, inputs) => {
   const animal = { name: f.name, species: f.species, breed: f.breed, sex: f.sex, born: f.born || null,
-    colour: f.colour, chip: f.chip || null, notes: f.notes, show_phone: inputs.show_phone.checked };
+    colour: f.colour, chip: f.chip || null, notes: f.notes, show_phone: inputs.show_phone.checked,
+    show_address: inputs.show_address.checked };
   const file = inputs.photo.files[0];
   if (file) animal.photo_path = await uploadPhoto(file);
   const res = await sb.rpc("add_animal", { p_animal: animal, p_tag: f.tag ? Number(f.tag) : null });

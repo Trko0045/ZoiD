@@ -12,7 +12,10 @@ Universal animal ID: a concept demo.
 - The home page shows how many animals are missing right now
 - A public Missing animals page with a counter, messages to owners with or without an account (deleted when the animal is found), categories by type of animal (30 days per report, renewable) and a printable poster with a QR code
 - Admins can resend, replace or turn off a tag link
-- Each tag has an engraved code; its QR code opens a check page (t.html) for admins
+- Owners choose what a scan shows: the animal, phone number, address
+- Tag chips are password-protected against rewriting
+- Tags can be tied to the chip's factory ID, to tell copies apart
+- Each tag has an engraved code; its QR code opens the front page, and the admin panel can read it from a picture to check the tag
 - A privacy notice in three languages (fill in your details in docs/privacy.js)
 - Problem reports from customers, answered in an admin panel
 - "From ZoiD" posts on the home page, written, hidden or deleted in the admin panel, with an optional automatic delete date
@@ -33,6 +36,7 @@ After a subscription ends a tag works as normal for 1 month, is look-up only for
 Major account changes are confirmed by email.
 
 `docs/qrcode.js` is the QR generator by Kazuhiko Arase, under the MIT licence in its header.
+`docs/jsqr.js` is the QR reader jsQR, under the Apache License 2.0 (`docs/jsqr-LICENSE.txt`).
 
 © 2026. All rights reserved. See [LICENSE](LICENSE) and [CHANGELOG](CHANGELOG.md).
 

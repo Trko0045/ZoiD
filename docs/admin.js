@@ -17,7 +17,15 @@ const openRows = new Set();   // animals left open when the list is redrawn
 let me = null, current = null;   // current = the tag on the programming page
 
 // ---------- who may be here ----------
+// Links and chip passwords do not stay in the page once their screen is left
+function forgetSecrets() {
+  stopReading();   // a waiting read must not act on the next screen
+  current = null;
+  $("programLink").textContent = $("programPassword").textContent = "";
+  $("checkList").replaceChildren();
+}
 function gate(text, { confirm = false, login = false } = {}) {
+  forgetSecrets();
   $("gateText").textContent = T(text);
   $("gateConfirm").hidden = !confirm;
   $("gateLogin").hidden = !login;
@@ -40,6 +48,7 @@ const guarded = fn => act(async () => { if (await allowed()) await fn(); });
 const DRAW = { verify: drawCheck, customers: drawCustomers, requests: drawSubRequests, sale: drawSaleTags, issues: drawReports, posts: drawPosts };
 
 async function openView(name) {
+  forgetSecrets();
   if (name !== view) $("find").value = "";
   view = name;
   show("admin");
@@ -95,10 +104,10 @@ function linkControls(a) {
     box.append(el("p", T("Current link sent again. Waiting for the customer.")),
       btn(T("Withdraw"), () => call("admin_resend_link", false), "alt"));
   } else {
-    // forgot or wiped tag: the same link. lost or copied: a new one, which replaces it.
+    // wrong link on the tag: the same link. copied: a new one on the same tag. lost tag: they buy a new one.
     if (!a.blocked && a.state !== "unpaid" && a.state !== "expired") {
       box.append(btn(T("Resend current link"), () => call("admin_resend_link", true, sent), "wide"),
-        el("p", T("Forgotten or wiped tag. The link stays the same."), "mut"));
+        el("p", T("The tag needs writing again. The link stays the same."), "mut"));
     }
     if (a.state === "subscribed") {
       box.append(twoTap(btn(T("New link, same tag"), null, "wide"),
@@ -108,13 +117,12 @@ function linkControls(a) {
             say(T(sent));
           }), "Tap again: the old link stops now"),
         el("p", T("Copied or misused link. They write the new one to the same tag."), "mut"));
-      box.append(btn(T("Send new link"), () => call("admin_tag_setup", true, sent), "wide"),
-        el("p", T("Lost tag. They write another tag, which has no engraved code."), "mut"));
     } else {
       box.append(el("p", T("Add paid time to send a new link."), "mut"));
     }
   }
   if (!a.blocked) off();
+  box.append(el("p", T("Lost tag: sell them a new one. They scan it to add it."), "mut"));
   return box;
 }
 
@@ -136,8 +144,6 @@ function customerCard(c) {
     tags.append(el("p", T("Tag #{n} is waiting on their account.", { n: t.serial })),
       twoTap(btn(T("Take back"), null, "alt"), () => change("admin_take_tag", { p_serial: t.serial }), "Tap again to take it back"));
   }
-  tags.append(twoTap(btn(T("Add a tag to their account"), null, "wide"),
-    () => change("admin_give_tag", { p_user: c.id }, "The tag is on their account."), "Tap again to add a tag"));
   card.append(tags);
   return card;
 }
@@ -196,17 +202,89 @@ async function drawCheck() {
   const find = $("find").value.trim();
   if (!find) return $("checkList").replaceChildren();
   const t = check(await sb.rpc("admin_check_tag", { p_code: find }));
-  if (!t) return $("checkList").replaceChildren(el("p", T("Not one of our tags."), "warning"));
+  if (!t) return $("checkList").replaceChildren(el("p", T("Not genuine: no tag of ours has this code."), "warning"));
   const card = el("div", "", "card");
   const [label, tone] = TAG_STATES[t.state];
-  card.append(el("h3", "#" + t.serial + " · " + t.engraving), el("span", T(label), "badge " + tone));
+  card.append(el("p", T("Genuine: one of our tags."), "genuine"),
+    el("h3", "#" + t.serial + " · " + t.engraving), el("span", T(label), "badge " + tone));
+  card.append(el("p", T("Chip password: {password}", { password: t.password })));
   if (t.owner_name) card.append(el("p", [t.owner_name, t.email, t.phone].join(" · "), "mut"));
   if (t.animal) card.append(el("p", t.animal));
+  if (t.state !== "replaced") card.append(chipControls(t));
   if (t.state === "linked") {
     card.append(linkControls({ id: t.animal_id, blocked: t.blocked, resend: t.resend, tag_setup: t.tag_setup,
       state: t.paid ? "subscribed" : t.covered ? "grace" : "expired" }));
   }
   $("checkList").replaceChildren(card);
+}
+
+// ---------- scanning the engraved QR code from a picture ----------
+// The code in a QR of ours, or null. Older tags point to t.html.
+function ourCode(text) {
+  const [page, code] = text.split("#");
+  const ours = ["home.html", "t.html"].some(name => page === new URL(name, appUrl).href);
+  return ours && /^[A-Z0-9]{8}$/.test(code) ? code : null;
+}
+// The picture is read here on the phone and never uploaded. Small marks on large photos are
+// easier to find at some sizes than others, so a few are tried.
+async function readQr(file) {
+  const picture = await createImageBitmap(file);
+  const canvas = document.createElement("canvas");
+  const pen = canvas.getContext("2d", { willReadFrequently: true });
+  for (const size of [1000, 1600, 600]) {
+    const scale = Math.min(1, size / Math.max(picture.width, picture.height));
+    canvas.width = Math.round(picture.width * scale);
+    canvas.height = Math.round(picture.height * scale);
+    pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+    const found = jsQR(pen.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+    if (found) { picture.close(); return found.data; }
+  }
+  picture.close();   // free the photo's memory
+  return null;
+}
+async function scanPicture(file) {
+  $("find").value = "";
+  $("checkList").replaceChildren();
+  const text = await readQr(file).catch(() => null);
+  if (text === null) return say(T("No QR code found. Take a closer, sharp picture, or type the code."), true);
+  const code = ourCode(text);
+  if (!code) return $("checkList").replaceChildren(el("p", T("Not genuine: this QR code is not one of ours."), "warning"));
+  $("find").value = code.slice(0, 4) + "-" + code.slice(4);
+  await drawCheck();
+}
+$("scanPicture").onchange = () => {
+  const file = $("scanPicture").files[0];
+  $("scanPicture").value = "";   // the same picture can be chosen again
+  if (file) guarded(() => scanPicture(file));
+};
+
+// ---------- the chip's factory ID ----------
+const saveChip = (serial, uid, code) => sb.rpc("admin_save_chip", { p_serial: serial, p_uid: uid, p_code: code });
+
+// On a checked tag: compare the chip in the hand with the saved one, or save it the first time
+function chipControls(t) {
+  const group = el("div", "", "group"), result = el("p");
+  group.append(el("p", T(t.chip_uid ? "Chip ID saved." : "No chip ID saved yet."), "mut"));
+  if (!hasNfc) {
+    group.append(el("p", T("Use Chrome on Android to read a chip ID."), "mut"));
+    return group;
+  }
+  const done = (uid, links) => act(async () => {
+    if (t.chip_uid) {
+      const same = uid === t.chip_uid;
+      result.className = same ? "genuine" : "warning";
+      result.textContent = T(same ? "Same chip: this is the tag we made." : "Different chip: this is not the tag we made.");
+      return;
+    }
+    const prefix = linkFor("");
+    const link = links.find(l => l.startsWith(prefix)) || "";
+    check(await saveChip(t.serial, uid, link.slice(prefix.length)));
+    await drawCheck();
+    say(T("Chip ID saved."));
+  });
+  group.append(btn(T(t.chip_uid ? "Tap the tag to compare the chip" : "Tap the tag to save its chip ID"),
+    () => act(() => readTag(result, done)), "alt"), result);
+  return group;
 }
 
 // Saves text made here as a file
@@ -247,8 +325,9 @@ const makeTags = count => guarded(async () => {
 });
 
 // ---------- the drawing to engrave: a 30 mm round tag ----------
-// The QR code opens our check page. Kept short, so the squares stay big enough to engrave.
-const checkLink = code => new URL("t.html", appUrl).href + "#" + code.slice(3).replace("-", "");
+// A normal scan of the QR code opens the front page. The code after # is only for the scanner
+// here in the admin panel. Kept short, so the squares stay big enough to engrave.
+const checkLink = code => new URL("home.html", appUrl).href + "#" + code.slice(3).replace("-", "");
 function tagDrawing(code, style) {
   const svg = (tag, attrs, text) => {
     const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -300,10 +379,11 @@ async function openProgram(serial) {
   $("programTitle").textContent = T("Write tag #{n}", { n: tag.serial });
   $("programWho").textContent = T("New tag, not sold yet. Engrave {code} on it and write the number on the package.", { code: tag.engraving });
   $("programLink").textContent = linkFor(tag.code);
+  $("programPassword").textContent = tag.password;
   drawMark();
   $("write").hidden = $("checkGroup").hidden = !hasNfc;
   $("noNfc").hidden = hasNfc;
-  $("readResult").textContent = "";
+  $("readResult").textContent = tag.chip_uid ? T("Chip ID saved.") : "";
   $("sure").checked = false;
   $("confirmWritten").disabled = true;
   show("program");
@@ -311,8 +391,21 @@ async function openProgram(serial) {
 }
 
 $("write").onclick = () => act(() => writeTag(linkFor(current.code)));
-$("read").onclick = () => act(() => checkTag(linkFor(current.code), $("readResult")));
+// Reading a tag back also ties it to its chip
+$("read").onclick = () => act(() => {
+  const tag = current;
+  return readTag($("readResult"), (uid, links) => act(async () => {
+    if (!links.includes(linkFor(tag.code))) {
+      $("readResult").textContent = T("Wrong tag: it has a different link.");
+      return;
+    }
+    $("readResult").textContent = T("Correct tag.");
+    check(await saveChip(tag.serial, uid, tag.code));
+    $("readResult").textContent = T("Correct tag. Chip ID saved.");
+  }));
+});
 $("copy").onclick = () => act(() => copyLink(linkFor(current.code)));
+$("copyPassword").onclick = () => act(() => copyText(current.password, "Password copied."));
 
 $("sure").onchange = () => { $("confirmWritten").disabled = !$("sure").checked; };
 $("confirmWritten").onclick = () => guarded(async () => {

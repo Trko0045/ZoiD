@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2027%2025%22%20fill%3D%22%23e8873a%22%3E%3Cellipse%20cx%3D%224.6%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%223.8%22%20transform%3D%22rotate%28-25%204.6%2011%29%22/%3E%3Cellipse%20cx%3D%229.8%22%20cy%3D%225%22%20rx%3D%223%22%20ry%3D%224%22/%3E%3Cellipse%20cx%3D%2217.2%22%20cy%3D%225%22%20rx%3D%223%22%20ry%3D%224%22/%3E%3Cellipse%20cx%3D%2222.4%22%20cy%3D%2211%22%20rx%3D%223%22%20ry%3D%223.8%22%20transform%3D%22rotate%2825%2022.4%2011%29%22/%3E%3Cpath%20d%3D%22M13.5%2011.5c4%200%208%205.2%208%209%200%202.6-2.2%203.2-4%202.7-1.4-.4-2.6-.8-4-.8s-2.6.4-4%20.8c-1.8.5-4-.1-4-2.7%200-3.8%204-9%208-9z%22/%3E%3C/svg%3E">
 <title>ZoiD</title>
-<link rel="stylesheet" href="app.css?v=0.51.0">
+<link rel="stylesheet" href="app.css?v=0.56.0">
 </head>
 <body>
 <header>
@@ -66,6 +66,7 @@
 
 <div id="verifyView" hidden>
 <p class="mut">The engraved code shows that a tag is ours. It gives no access, and anyone can copy what is printed.</p>
+<label>Take or choose a picture of the QR code<input id="scanPicture" type="file" accept="image/*"></label>
 <div id="checkList"></div>
 </div>
 
@@ -103,10 +104,12 @@
 <li>Use a blank NTAG213, 215 or 216 tag. NFC does not work through metal, unless the tag is made for it.</li>
 <li>Engrave the drawing below on the tag.</li>
 <li>Write the link to the chip, then read it back to check it.</li>
-<li>Scan the engraved QR code, if there is one: it opens our check page.</li>
+<li>Password-protect the chip: in the free app NFC Tools choose Other, then Set password, and type the password below.</li>
+<li>If there is an engraved QR code, take a picture of it under Check a tag: it must show this tag.</li>
+<li>On Android, press Read the tag: it ties the record to this chip.</li>
 <li>Write the tag number on the package and confirm.</li>
 </ol>
-<p class="warning">Do not lock the chip. A locked chip can never get a new link.</p>
+<p class="warning">Set a password, but do not lock the chip. A locked chip can never get a new link.</p>
 </div>
 <div class="group"><h4>1. Engrave the tag</h4>
 <label>Show on the tag<select id="markStyle">
@@ -122,12 +125,17 @@
 <p class="mut link" id="programLink"></p>
 <div class="mut no-nfc" id="noNfc"></div>
 </div>
+<div class="group"><h4>Chip password</h4>
+<p class="code" id="programPassword"></p>
+<button type="button" class="alt" id="copyPassword">Copy password</button>
+<p class="mut">Set it after writing the link. Use NFC Tools both to set and to remove it.</p>
+</div>
 <div class="group" id="checkGroup"><h4>3. Check the tag</h4>
 <button type="button" class="alt" id="read">Read the tag</button>
 <p id="readResult"></p>
 </div>
 <div class="group warning">
-<label><input type="checkbox" id="sure">I have checked that I wrote the correct tag. This can't be undone.</label>
+<label><input type="checkbox" id="sure">I wrote the correct tag and set its password. This can't be undone.</label>
 <button type="button" id="confirmWritten" disabled>Confirm tag</button>
 </div>
 <button type="button" class="alt" id="closeProgram">Later</button>
@@ -139,9 +147,10 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js" integrity="sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p" crossorigin="anonymous"></script>
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
-<script src="lang.js?v=0.51.0"></script>
-<script src="captcha.js?v=0.51.0"></script>
-<script src="common.js?v=0.51.0"></script>
-<script src="admin.js?v=0.51.0"></script>
+<script src="jsqr.js"></script>
+<script src="lang.js?v=0.56.0"></script>
+<script src="captcha.js?v=0.56.0"></script>
+<script src="common.js?v=0.56.0"></script>
+<script src="admin.js?v=0.56.0"></script>
 </body>
 </html>

@@ -43,6 +43,10 @@ function errorText(e) {
   if (/ANIMAL_LIMIT/.test(m)) return T("You need a new ZoiD tag to add another animal.");
   if (/CONFIRM_EMAIL_FIRST/.test(m)) return T("Confirm by email first.");
   if (/sending .*email/i.test(m)) return T("We could not send the email. Please try again later.");
+  if (/BAD_CHIP/.test(m)) return T("This phone gave no usable chip ID.");
+  if (/WRONG_LINK/.test(m)) return T("Wrong tag: it has a different link.");
+  if (/CHIP_SET/.test(m)) return T("This tag is already tied to another chip.");
+  if (/CHIP_USED/.test(m)) return T("This chip is already tied to another tag.");
   if (/TAG_TAKEN/.test(m)) return T("This tag has already been activated.");
   if (/TAG_NOT_ACTIVE/.test(m)) return T("This tag is not active.");
   if (/LINK_EXPIRED/.test(m)) return T("Time ran out. The link is deleted and anything written with it does not work.");
@@ -155,19 +159,27 @@ function fillNoNfcHelp(box) {
 }
 for (const box of document.querySelectorAll(".no-nfc")) fillNoNfcHelp(box);
 
-// Reads one tag and shows in "result" whether it holds the right link
-async function checkTag(link, result) {
-  const reader = new NDEFReader(), stop = new AbortController();
+// Reads the next tag held to the phone. Only one read waits at a time.
+let reading = null;
+const stopReading = () => { reading?.abort(); reading = null; };
+async function readTag(result, done) {
+  stopReading();
+  const reader = new NDEFReader(), stop = reading = new AbortController();
   result.textContent = T("Hold the tag against the back of the phone.");
   await reader.scan({ signal: stop.signal });
-  reader.onreading = ({ message }) => {
+  reader.onreading = ({ serialNumber, message }) => {
     stop.abort();
-    const found = message.records.some(r => r.recordType === "url" && new TextDecoder().decode(r.data) === link);
-    result.textContent = T(found ? "Correct tag." : "Wrong tag: it has a different link.");
+    const links = message.records.filter(r => r.recordType === "url").map(r => new TextDecoder().decode(r.data));
+    done(serialNumber.toLowerCase(), links);
   };
 }
+// Shows in "result" whether the tag holds the right link
+const checkTag = (link, result) => readTag(result, (uid, links) => {
+  result.textContent = T(links.includes(link) ? "Correct tag." : "Wrong tag: it has a different link.");
+});
 
-async function copyLink(link) {
-  try { await navigator.clipboard.writeText(link); say(T("Link copied.")); }
-  catch { say(T("Copy the link shown below the button.")); }
+async function copyText(text, done, failed = "Select the text and copy it.") {
+  try { await navigator.clipboard.writeText(text); say(T(done)); }
+  catch { say(T(failed)); }
 }
+const copyLink = link => copyText(link, "Link copied.", "Copy the link shown below the button.");
