@@ -18,6 +18,7 @@ Universal animal ID: a concept demo.
 - Each tag has an engraved code; its QR code opens the front page, and the admin panel can read it from a picture to check the tag
 - A privacy notice in three languages (fill in your details in docs/privacy.js)
 - Problem reports from customers, answered in an admin panel
+- Unused accounts are deleted automatically (unconfirmed 3 days, free 8 months, others 365 days)
 - "From ZoiD" posts on the home page, written, hidden or deleted in the admin panel, with an optional automatic delete date
 - Admin panel for customers, subscription requests and ready-made tags
 - One-time tag setup, so customers can write their own NFC tag; the link is shown after they accept the one-time rule and lasts 20 minutes until confirmed

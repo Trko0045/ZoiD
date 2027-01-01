@@ -61,6 +61,7 @@ async function openView(name) {
 }
 
 async function refresh() {
+  removeOrphanPhotos().catch(() => {});   // housekeeping must never stop the panel
   const s = check(await sb.rpc("admin_summary"));
   $("summary").textContent = T("Customers: {customers} · Subscribed: {subscribed} · Requests: {requests} · Ended: {ended} · Tags to write: {to_write} · Open reports: {open_issues}", s);
   await DRAW[view]();
@@ -443,6 +444,11 @@ function reportCard(i) {
 // ---------- posts on the home page ----------
 let editing = null;   // the post being changed, or null for a new one
 const pictures = () => sb.storage.from("posts");
+// Deleted accounts leave their animal pictures behind: remove them when the panel opens
+async function removeOrphanPhotos() {
+  const names = check(await sb.rpc("admin_orphan_photos"));
+  if (names.length) check(await sb.storage.from("photos").remove(names));
+}
 const dateValue = d => d ? new Date(d).toLocaleDateString("sv-SE") : "";   // YYYY-MM-DD for a date field
 
 // What is typed is kept in this browser, so it survives the panel closing

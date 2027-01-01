@@ -295,8 +295,12 @@ async function showPanel() {
 }
 
 // Looks for new requests. Skipped while the app is in the background, to save data.
+// Keeps an account in use from being deleted as unused. A failure here must not stop the app.
+const stillUsed = () => sb.rpc("i_am_here").then(() => {}, () => {});
+
 function refresh() {
   if (document.hidden || $("panel").hidden) return;
+  stillUsed();
   act(() => drawRequests(false));
   if (tab === "settings") act(drawSecurity);
 }
@@ -858,7 +862,7 @@ for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => openT
 
 async function start() {
   const m = location.hash.match(/^#t=([0-9a-f]{32})$/);
-  if (m) { tagCode = m[1]; return showTag(tagCode); }
+  if (m) { tagCode = m[1]; sb.auth.getSession().then(r => r.data.session && stillUsed()); return showTag(tagCode); }
   await endIdleLogin();
   const { data } = await sb.auth.getSession();
   if (location.hash !== "#app") history.replaceState(null, "", here + "#app");   // a reload stays in the app
@@ -873,6 +877,7 @@ async function start() {
     if (justConfirmed && $("status").hidden) say(T("Email confirmed. You can now log in."));
     return show(wantsSignup ? "signup" : "login");
   }
+  await stillUsed();
   if (localStorage.getItem(RESET)) return show("reset");
   if (confirmTarget === "admin") return location.replace("admin.html");
   if (confirmTarget === "check") return location.replace("t.html");

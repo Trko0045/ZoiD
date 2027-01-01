@@ -4,7 +4,7 @@ if (window.top !== window.self) { document.documentElement.replaceChildren(); th
 
 // FILL THESE IN before you invite anyone
 const WHO = { name: "[YOUR NAME]", email: "[YOUR EMAIL]", mail: "[YOUR EMAIL SERVICE]" };
-const UPDATED = "2026-12-31";
+const UPDATED = "2027-01-01";
 
 const TITLE = ["Privacy notice", "Privatlivspolitik", "Polityka prywatności"];
 const BACK = ["Back to the front page", "Tilbage til forsiden", "Wróć na stronę główną"];
@@ -32,7 +32,7 @@ const NOTICE = [
     ["They receive what they need for their task, such as your network address. Some of them may process data outside the EU.", "De modtager det, de skal bruge til deres opgave, for eksempel din netværksadresse. Nogle af dem kan behandle data uden for EU.", "Otrzymują to, czego potrzebują do swojego zadania, np. adres sieciowy. Niektóre z nich mogą przetwarzać dane poza UE."]]],
   [["How long we keep it", "Hvor længe vi gemmer det", "Jak długo przechowujemy dane"], [
     ["Ordinary tag scans: 24 hours. Messages and missing-animal sightings: 30 days, or until the animal is marked as found. Solved problem reports: 90 days. A missing report: 30 days unless you extend it.", "Almindelige scanninger: 24 timer. Beskeder og observationer af savnede dyr: 30 dage, eller indtil dyret markeres som fundet. Løste problemmeldinger: 90 dage. En efterlysning: 30 dage, medmindre du forlænger den.", "Zwykłe skany: 24 godziny. Wiadomości i zgłoszenia o zaginionych: 30 dni lub do oznaczenia zwierzęcia jako odnalezionego. Rozwiązane zgłoszenia problemów: 90 dni. Zgłoszenie zaginięcia: 30 dni, chyba że je przedłużysz."],
-    ["Your account and animals: until you delete them. You can delete your account and its pictures in Settings.", "Din konto og dine dyr: indtil du sletter dem. Du kan slette din konto og dens billeder under Indstillinger.", "Konto i zwierzęta: dopóki ich nie usuniesz. Konto wraz ze zdjęciami usuniesz w Ustawieniach."]]],
+    ["Your account and animals: until you delete them, or automatically if unused. An unconfirmed account is deleted after 3 days, a free account after 8 months without use, other accounts after 365 days without use. Accounts with paid time left are kept. You can delete your account and its pictures in Settings.", "Din konto og dine dyr: indtil du sletter dem, eller automatisk hvis de ikke bruges. En ubekræftet konto slettes efter 3 dage, en gratis konto efter 8 måneder uden brug og andre konti efter 365 dage uden brug. Konti med betalt tid tilbage beholdes. Du kan slette din konto og dens billeder under Indstillinger.", "Konto i zwierzęta: dopóki ich nie usuniesz albo automatycznie, gdy nie są używane. Niepotwierdzone konto usuwamy po 3 dniach, darmowe po 8 miesiącach bez użycia, pozostałe po 365 dniach bez użycia. Konta z opłaconym okresem zostają. Konto wraz ze zdjęciami usuniesz w Ustawieniach."]]],
   [["Stored in your browser", "Gemt i din browser", "Co zapisuje przeglądarka"], [
     ["Your login and your language choice. We use no advertising or tracking. The hCaptcha security check may set its own cookies.", "Dit login og dit sprogvalg. Vi bruger ingen reklamer eller sporing. Sikkerhedstjekket fra hCaptcha kan sætte sine egne cookies.", "Dane logowania i wybór języka. Nie używamy reklam ani śledzenia. Weryfikacja hCaptcha może zapisywać własne pliki cookie."]]],
   [["Your rights", "Dine rettigheder", "Twoje prawa"], [

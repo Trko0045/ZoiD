@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.61.0 (2027-01-01)
+- Fixed: an account with paid time saved on a tag could be deleted as unused
+- Scanning a tag or returning to an open app while logged in now counts as activity
+- Accounts are deleted automatically: unconfirmed after 3 days, free after 8 months without use, others after 365 days.
+  Admins and accounts with paid time left are kept
+- Leftover pictures of deleted accounts are removed when an admin opens the panel
+- The scheduler's log is trimmed daily
+- Privacy notice and FAQ state the new storage times (3 languages)
+
 ## 0.59.0 (2027-01-01)
 Security and translation review
 - Home page FAQ now says a finder can also see the address if the owner chose that, and that an animal can be hidden (3 languages)
@@ -10,15 +19,12 @@ Security and translation review
 - New set-admins.sql: keep your admin list in the file and run it to make the list exact
 - make-admin.sql and remove-admin.sql unchanged. No change to the site or to setup.sql
 - make-admin.sql adds one admin and leaves the others. New remove-admin.sql removes one; the last admin can't be removed
-- No change to the site or to setup.sql
 - Each animal card: choose whether a scan shows the animal, and whether it shows your address. A missing animal is always shown
 - Admins can still turn a tag link off and on (0.55.0 had removed this)
 - Admin rights need a confirmed email. make-admin.sql now sets the whole admin list and removes everyone else
-- Database upgrade required. Run setup.sql, then make-admin.sql
 - Each tag can be tied to its chip's factory ID: Read the tag (making it) or Check a tag > tap the tag
 - Check a tag shows whether the chip in your hand is the one that was saved
 - Needs Chrome on Android. Confirming a tag without it works as before
-- Database upgrade required
 - Scanning a tag's engraved QR code with a phone now opens the front page
 - Admin panel > Check a tag can read the QR code from a picture and shows whether the tag is genuine
 - Download the tag drawings and code list again before engraving: the QR address changed
@@ -29,6 +35,7 @@ Security and translation review
 - New tag check page (t.html) for admins: enter or scan an engraved code, see the tag and turn its link off or on
 - The engraved QR code now opens that page. Anyone else only reads that they must hold their phone to the tag
 - The laser list has a column with the QR address
+
 
 ## 0.50.0 (2027-01-01)
 - Every tag has a random code to engrave on it (ZD-XXXX-XXXX); existing tags get one too
