@@ -16,7 +16,13 @@ let mine = new Set();   // ids of the logged-in user's own animals
 async function session() {
   const last = Number(localStorage.getItem("zoid_seen"));
   if (last && Date.now() - last > 30 * 864e5) return null;
-  return (await sb.auth.getSession()).data.session;
+  const s = (await sb.auth.getSession()).data.session;
+  if (!s) return null;
+  // a password alone is not a login (see common.js)
+  const part = s.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  if ((JSON.parse(atob(part)).amr || []).some(e => e.method === "otp" || e.method === "magiclink")) return s;
+  await sb.auth.signOut({ scope: "local" });
+  return null;
 }
 async function loadAccount() {
   const s = await session();

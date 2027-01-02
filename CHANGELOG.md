@@ -1,45 +1,81 @@
 # Changelog
 
+## 0.65.0 (2027-01-01)
+- "New tag to sell" asks "are you sure" first. Making 10 tags at once is removed, in the panel and in
+  the database, and confirming a tag returns to the list
+- Scanning a tag that an admin has not confirmed says it is not active yet (it offered to add it and
+  then failed)
+- COMMANDS.md no longer has the command that gave a customer a tag without an admin writing it
+- Run setup.sql again
+## 0.64.0 (2027-01-01)
+- Every login now needs a code from the email as well as the password, also after scanning a new tag.
+  The database refuses a login made with a password alone. Everyone has to log in again
+- A tag can only be confirmed after its chip ID is saved, and an unconfirmed tag can't be added to an account
+- Run setup.sql again
+- Chip ID on iPhone: type the serial number shown by NFC Tools when writing a tag, and it is saved to
+  that tag. Under Check a tag the number can be typed to compare. Android reads the chip as before
 ## 0.63.0 (2027-01-01)
 - Check a tag (admin panel) scans the engraved QR code live with the camera. The camera starts when the
   tab is opened and stops after a result or on leaving. Uploading a picture still works
+## 0.62.0 (2027-01-01)
 - Emails now hold a code instead of a link: sign-up, new password, email change and all confirmations.
   The code is typed into the page that asked, so no new tabs open
 - The site no longer accepts a login from a web address
 - Needs the new email templates in Supabase (see SETUP.txt). Links in older emails no longer work
+## 0.61.0 (2027-01-01)
 - Fixed: an account with paid time saved on a tag could be deleted as unused
 - Scanning a tag or returning to an open app while logged in now counts as activity
+## 0.60.0 (2027-01-01)
 - Accounts are deleted automatically: unconfirmed after 3 days, free after 8 months without use, others after 365 days.
   Admins and accounts with paid time left are kept
 - Leftover pictures of deleted accounts are removed when an admin opens the panel
 - The scheduler's log is trimmed daily
 - Privacy notice and FAQ state the new storage times (3 languages)
+## 0.59.0 (2027-01-01)
 Security and translation review
 - Home page FAQ now says a finder can also see the address if the owner chose that, and that an animal can be hidden (3 languages)
 - Polish: three confirmation texts no longer use male-only wording. Danish: one awkward sentence fixed
 - Removed an outdated sentence from the "Another animal?" box
 - The tag check page loads the current stylesheet again
 - No change to what the database does
+## 0.58.0 (2027-01-01)
 - New set-admins.sql: keep your admin list in the file and run it to make the list exact
 - make-admin.sql and remove-admin.sql unchanged. No change to the site or to setup.sql
+
+## 0.57.0 (2027-01-01)
 - make-admin.sql adds one admin and leaves the others. New remove-admin.sql removes one; the last admin can't be removed
+- No change to the site or to setup.sql
+
+## 0.56.0 (2027-01-01)
 - Each animal card: choose whether a scan shows the animal, and whether it shows your address. A missing animal is always shown
 - Admins can still turn a tag link off and on (0.55.0 had removed this)
 - Admin rights need a confirmed email. make-admin.sql now sets the whole admin list and removes everyone else
+- Database upgrade required. Run setup.sql, then make-admin.sql
+
+## 0.54.0 (2027-01-01)
 - Each tag can be tied to its chip's factory ID: Read the tag (making it) or Check a tag > tap the tag
 - Check a tag shows whether the chip in your hand is the one that was saved
 - Needs Chrome on Android. Confirming a tag without it works as before
+- Database upgrade required
+
+## 0.53.0 (2027-01-01)
 - Scanning a tag's engraved QR code with a phone now opens the front page
 - Admin panel > Check a tag can read the QR code from a picture and shows whether the tag is genuine
 - Download the tag drawings and code list again before engraving: the QR address changed
 - Admin panel forgets shown links and chip passwords when you leave the screen
+- No database change
+
+## 0.52.0 (2027-01-01)
 - Each tag has its own chip password. Admins see it when writing or checking a tag; the owner sees it with the link, for 20 minutes
 - Tag writing steps include setting and removing the password in NFC Tools
 - Customers no longer write blank tags: "Send new link" and "Add a tag to their account" are gone. A lost tag is replaced by buying a new one
 - Database upgrade required
+
+## 0.51.0 (2027-01-01)
 - New tag check page (t.html) for admins: enter or scan an engraved code, see the tag and turn its link off or on
 - The engraved QR code now opens that page. Anyone else only reads that they must hold their phone to the tag
 - The laser list has a column with the QR address
+- No database change since 0.50.0
 
 ## 0.50.0 (2027-01-01)
 - Every tag has a random code to engrave on it (ZD-XXXX-XXXX); existing tags get one too

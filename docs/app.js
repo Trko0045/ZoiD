@@ -152,7 +152,7 @@ async function startActivation(code) {
   localStorage.setItem(PENDING, code);
   say("");
   const { data } = await sb.auth.getSession();
-  if (!data.session) return show("activate");
+  if (!data.session) return await resumeCode() || show("activate");
   history.replaceState(null, "", here + "#app");
   await showPanel();
 }
@@ -765,7 +765,9 @@ onSubmit("loginForm", async (f, inputs) => {
     return check(again);
   }
   check(res);
-  await showPanel();
+  // the password was right; it is not enough, so this login is dropped and a code is sent
+  await sb.auth.signOut({ scope: "local" });
+  await sendConfirmCode(f.email, "login");
 });
 $("forgot").onclick = () => act(async () => {
   const input = $("loginForm").elements.email;
@@ -853,7 +855,12 @@ for (const b of document.querySelectorAll("[data-tab]")) b.onclick = () => openT
 
 async function start() {
   const m = location.hash.match(/^#t=([0-9a-f]{32})$/);
-  if (m) { tagCode = m[1]; sb.auth.getSession().then(r => r.data.session && stillUsed()); return showTag(tagCode); }
+  if (m) {
+    tagCode = m[1];
+    await endPasswordLogin();
+    sb.auth.getSession().then(r => r.data.session && stillUsed());
+    return showTag(tagCode);
+  }
   await endIdleLogin();
   const { data } = await sb.auth.getSession();
   if (location.hash !== "#app") history.replaceState(null, "", here + "#app");   // a reload stays in the app

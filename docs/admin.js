@@ -321,19 +321,51 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) stopC
 // ---------- the chip's factory ID ----------
 const saveChip = (serial, uid, code) => sb.rpc("admin_save_chip", { p_serial: serial, p_uid: uid, p_code: code });
 
+// A serial number typed from an NFC app, as the database stores it, or null. Our tags have 7 bytes.
+function typedChip(text) {
+  const hex = text.replace(/[\s:.-]/g, "").toLowerCase();
+  return /^[0-9a-f]{14}$/.test(hex) ? hex.match(/../g).join(":") : null;
+}
+const NOT_SERIAL = "That is not a chip serial number. It has 7 pairs, like 04:A1:B2:C3:D4:E5:F6.";
+// Puts the outcome of a chip check or save next to the button that was pressed
+function chipResult(box, text, cls = "") {
+  box.className = cls;
+  box.textContent = T(text);
+}
+const sameChip = (box, same) => chipResult(box,
+  same ? "Same chip: this is the tag we made." : "Different chip: this is not the tag we made.", same ? "genuine" : "warning");
+
+// For browsers that can't read a chip: type the number to compare it
+function typedCompare(t, group) {
+  const form = el("form"), input = el("input"), label = el("label", T("Chip serial number")), result = el("p");
+  input.autocomplete = "off";
+  input.maxLength = 30;
+  label.append(input);
+  form.append(el("p", T("In NFC Tools press Read, hold the tag, and type the Serial number here."), "mut"),
+    label, el("button", T("Compare"), "alt"), result);
+  input.oninput = () => chipResult(result, "");
+  form.onsubmit = e => {
+    e.preventDefault();
+    const uid = typedChip(input.value);
+    if (uid) sameChip(result, uid === t.chip_uid);
+    else chipResult(result, NOT_SERIAL, "warning");
+  };
+  group.append(form);
+}
+
 // On a checked tag: compare the chip in the hand with the saved one, or save it the first time
 function chipControls(t) {
   const group = el("div", "", "group"), result = el("p");
   group.append(el("p", T(t.chip_uid ? "Chip ID saved." : "No chip ID saved yet."), "mut"));
   if (!hasNfc) {
-    group.append(el("p", T("Use Chrome on Android to read a chip ID."), "mut"));
+    if (t.chip_uid) typedCompare(t, group);
+    else group.append(el("p", T(t.state === "stock" ? "To save it, press Write tag under Tags to sell."
+      : "Use Chrome on Android to read a chip ID."), "mut"));
     return group;
   }
   const done = (uid, links) => act(async () => {
     if (t.chip_uid) {
-      const same = uid === t.chip_uid;
-      result.className = same ? "genuine" : "warning";
-      result.textContent = T(same ? "Same chip: this is the tag we made." : "Different chip: this is not the tag we made.");
+      sameChip(result, uid === t.chip_uid);
       return;
     }
     const prefix = linkFor("");
@@ -379,9 +411,8 @@ function saleCard(t) {
   return card;
 }
 
-const makeTags = count => guarded(async () => {
-  const first = check(await sb.rpc("admin_create_tags", { p_count: count }));
-  await openProgram(first);   // a new link is ready to be written
+const makeTag = () => guarded(async () => {
+  await openProgram(check(await sb.rpc("admin_create_tag")));   // a new link is ready to be written
 });
 
 // ---------- the drawing to engrave: a 30 mm round tag ----------
@@ -444,6 +475,9 @@ async function openProgram(serial) {
   $("write").hidden = $("checkGroup").hidden = !hasNfc;
   $("noNfc").hidden = hasNfc;
   $("readResult").textContent = tag.chip_uid ? T("Chip ID saved.") : "";
+  $("chipForm").hidden = hasNfc;   // Android reads the chip itself
+  $("chipTyped").value = "";
+  chipResult($("typedResult"), tag.chip_uid ? "Chip ID saved." : "");
   $("sure").checked = false;
   $("confirmWritten").disabled = true;
   show("program");
@@ -461,21 +495,34 @@ $("read").onclick = () => act(() => {
     }
     $("readResult").textContent = T("Correct tag.");
     check(await saveChip(tag.serial, uid, tag.code));
+    tag.chip_uid = uid;
+    readyToConfirm();
     $("readResult").textContent = T("Correct tag. Chip ID saved.");
   }));
 });
+$("chipTyped").oninput = () => chipResult($("typedResult"), "");
+$("chipForm").onsubmit = e => {
+  e.preventDefault();
+  guarded(async () => {
+    const tag = current, box = $("typedResult"), uid = typedChip($("chipTyped").value);
+    if (!tag) return;
+    if (!uid) return chipResult(box, NOT_SERIAL, "warning");
+    check(await saveChip(tag.serial, uid, tag.code));
+    tag.chip_uid = uid;
+    chipResult(box, "Chip ID saved.", "genuine");
+    readyToConfirm();
+  });
+};
 $("copy").onclick = () => act(() => copyLink(linkFor(current.code)));
 $("copyPassword").onclick = () => act(() => copyText(current.password, "Password copied."));
 
-$("sure").onchange = () => { $("confirmWritten").disabled = !$("sure").checked; };
+// a tag is confirmed only with its chip ID saved (the database checks this too)
+const readyToConfirm = () => { $("confirmWritten").disabled = !$("sure").checked || !current?.chip_uid; };
+$("sure").onchange = readyToConfirm;
 $("confirmWritten").onclick = () => guarded(async () => {
   const done = current.serial;
   check(await sb.rpc("admin_confirm_written", { p_serial: done }));
-  // go straight to the next tag of a batch, if there is one
-  const next = check(await sb.rpc("admin_sale_tags"))
-    .filter(t => !t.written && t.serial > done).pop();
-  if (next) await openProgram(next.serial);
-  else await openView("sale");
+  await openView("sale");
   say(T("Tag #{n} is ready.", { n: done }));
 });
 $("closeProgram").onclick = () => guarded(() => openView("sale"));
@@ -622,8 +669,8 @@ for (const b of document.querySelectorAll("[data-view]")) {
 }
 $("findForm").onsubmit = e => { e.preventDefault(); stopCamera(); guarded(refresh); };
 for (const id of ["filter", "openOnly"]) $(id).onchange = () => guarded(refresh);
-$("newTag").onclick = () => makeTags(1);
-$("newTags").onclick = () => makeTags(10);
+// asked first, so a tag is never made by a slip of the finger
+$("newTag").onclick = () => { if (confirm(T("Are you sure you want to make a new tag?"))) makeTag(); };
 $("gateConfirm").onclick = () => act(async () => {
   await sendConfirmCode(me.email);
 });

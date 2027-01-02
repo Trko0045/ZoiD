@@ -43,6 +43,7 @@ function errorText(e) {
   if (/PHONE_TAKEN|Database error saving new user/i.test(m)) return T("This phone number may already have an account. Log in or use Forgot password.");
   if (/OWN_ANIMAL/.test(m)) return T("This is your own animal.");
   if (/ANIMAL_LIMIT/.test(m)) return T("You need a new ZoiD tag to add another animal.");
+  if (/CHIP_FIRST/.test(m)) return T("Save the chip ID before confirming the tag.");
   if (/CONFIRM_EMAIL_FIRST/.test(m)) return T("Confirm by email first.");
   if (/sending .*email/i.test(m)) return T("We could not send the email. Please try again later.");
   if (/BAD_CHIP/.test(m)) return T("This phone gave no usable chip ID.");
@@ -68,12 +69,16 @@ function check({ data, error }) { if (error) throw error; return data; }
 const day = d => new Date(d).toLocaleDateString(LANG);
 // ---------- email confirmation for major actions ----------
 // The database checks this too. The check here only decides which buttons to offer.
+const CODE_METHODS = ["otp", "magiclink"];
+// how and when this login was proven
+function amr(session) {
+  const part = session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+  return JSON.parse(atob(part)).amr || [];
+}
 async function confirmedSeconds() {
   const { data } = await sb.auth.getSession();
   if (!data.session) return 0;
-  const part = data.session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-  const amr = JSON.parse(atob(part)).amr || [];
-  const last = Math.max(0, ...amr.filter(e => e.method === "otp" || e.method === "magiclink").map(e => e.timestamp));
+  const last = Math.max(0, ...amr(data.session).filter(e => CODE_METHODS.includes(e.method)).map(e => e.timestamp));
   return Math.max(0, Math.ceil(last + 600 - Date.now() / 1000));
 }
 const confirmedMinutes = async () => Math.ceil(await confirmedSeconds() / 60);
@@ -82,7 +87,14 @@ const confirmedMinutes = async () => Math.ceil(await confirmedSeconds() / 60);
 // A login left unused this long is ended on the next visit
 const IDLE_DAYS = 30, SEEN = "zoid_seen";
 const markSeen = () => localStorage.setItem(SEEN, Date.now());
+// A login made with a password alone (before codes were required) is ended
+async function endPasswordLogin() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session || amr(data.session).some(e => CODE_METHODS.includes(e.method))) return;
+  await sb.auth.signOut({ scope: "local" });
+}
 async function endIdleLogin() {
+  await endPasswordLogin();
   const last = Number(localStorage.getItem(SEEN));
   const { data } = await sb.auth.getSession();
   // a fresh email code is a new login, however long ago the last visit was
@@ -116,7 +128,7 @@ function pendingCode() {
   return null;
 }
 
-// kind: signup, reset, confirm or email. emails: one code is asked for each, in order.
+// kind: signup, login, reset, confirm or email. emails: one code is asked for each, in order.
 function waitForCode(kind, emails) {
   localStorage.setItem(CODE, JSON.stringify({ kind, emails, at: Date.now() }));
   codeBack = document.querySelector("body > section:not([hidden])")?.id || "";
@@ -193,10 +205,12 @@ async function useCode(token) {
   location.reload();
 }
 
-// Unlocks major actions for 10 minutes
-async function sendConfirmCode(email) {
-  check(await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, captchaToken: await captchaToken() } }));
-  waitForCode("confirm", [email]);
+// A code to log in with, or ("confirm") to unlock major actions for 10 minutes
+async function sendConfirmCode(email, kind = "confirm") {
+  const sent = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, captchaToken: await captchaToken() } });
+  if (sent.error && sent.error.code !== "over_email_send_rate_limit") throw sent.error;
+  waitForCode(kind, [email]);   // an earlier code still works if a new one can't be sent yet
+  check(sent);
 }
 
 // Runs an action and shows its error, if any
