@@ -1,3 +1,5 @@
+<img width="2286" height="1280" alt="zoid-logo-tagline" src="https://github.com/user-attachments/assets/60d39903-140b-447b-93b8-30515bb5c305" />
+
 # ZoiD
 
 Universal animal ID: a concept demo.
