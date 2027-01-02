@@ -99,3 +99,12 @@ img.lost-picture{display:block;width:120px;height:120px;object-fit:cover;border-
 .contact form button{width:100%}
 .code { font: 700 1.3rem monospace; letter-spacing: 2px; user-select: all; }
 .genuine { color: #0f766e; font-weight: 700; }
+
+/* no pinch zoom; one finger still scrolls, and maps keep their own zoom */
+*{touch-action:pan-x pan-y}
+/* a scanned tag is added to the account before an animal is chosen */
+#panel.adding #newTags,#panel.adding #addBox{display:none}
+.confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:2000}
+.confetti i{position:absolute;top:-16px;width:8px;height:14px;animation:fall linear forwards}
+@keyframes fall{to{transform:translate(var(--drift),110vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){.confetti{display:none}}

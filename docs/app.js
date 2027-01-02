@@ -179,6 +179,25 @@ async function startActivation(code) {
 function forgetPending() {
   localStorage.removeItem(PENDING);
   $("pending").hidden = true;
+  $("panel").classList.remove("adding");
+}
+
+// a little party when a tag lands on the account (not shown to people who turned motion off)
+function confetti() {
+  const box = el("div", "", "confetti");
+  const colours = ["#e5484d", "#f5a524", "#f7d33d", "#30a46c", "#3b82f6", "#a855f7", "#ec4899"];
+  for (let i = 0; i < 140; i++) {
+    const piece = el("i");
+    piece.style.left = Math.random() * 100 + "%";
+    piece.style.background = colours[i % colours.length];
+    piece.style.animationDelay = Math.random() * 0.8 + "s";
+    piece.style.animationDuration = 2 + Math.random() * 2 + "s";
+    piece.style.setProperty("--drift", Math.random() * 160 - 80 + "px");
+    box.append(piece);
+  }
+  box.setAttribute("aria-hidden", "true");
+  document.body.append(box);
+  setTimeout(() => box.remove(), 5000);
 }
 
 // a tag that was scanned but isn't on the account yet
@@ -192,15 +211,18 @@ async function drawPending() {
   }
   $("pendingText").textContent = T("You scanned tag #{n}. Add it to your account?", { n: check(await sb.rpc("tag_number", { p_code: code })) });
   $("pending").hidden = false;
+  $("panel").classList.add("adding");   // no choosing of animals before the tag is on the account
 }
 $("claimYes").onclick = () => act(async () => {
+  if (!confirm(T("This can't be undone. Add the tag to your account?"))) return;
   $("claimYes").disabled = true;
   try {
     check(await sb.rpc("claim_tag", { p_code: localStorage.getItem(PENDING) }));
     forgetPending();
     history.replaceState(null, "", here + "#app");
     await drawAnimals();
-    say(T("The tag is on your account. Now choose the animal."));
+    say(T("Hurray, your tag was added successfully! Now choose the animal."));
+    confetti();
   } finally { $("claimYes").disabled = false; }
 });
 $("pendingSkip").onclick = forgetPending;
@@ -287,6 +309,8 @@ async function showPanel() {
     ["Emergency phone (optional)", me.backup_phone]].filter(l => l[1]);
   $("myData").replaceChildren(...lines.flatMap(([k, v]) => [el("dt", T(k)), el("dd", v)]));
   $("langSlot").append($("lang"));
+  // hidden from the first moment when a scanned tag is waiting; drawPending shows them again if it isn't
+  $("panel").classList.toggle("adding", !!localStorage.getItem(PENDING));
   show("panel");
   openTab(tab);
   await movePhotos().catch(console.error);   // a failure here must not stop the app
