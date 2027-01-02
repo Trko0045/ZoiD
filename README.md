@@ -5,6 +5,7 @@ Universal animal ID: a concept demo.
 - Tap an animal's NFC tag to open its profile
 - Owner accounts with verified email, one per email and phone number
 - Emails hold a code, not a link: it is typed into the page that asked for it
+- Every login needs the password and a code from the email
 - ZoiD tags that go on the buyer's account and are linked to an animal
 - One free animal card; each further one needs a tag, once every existing card has one
 - Details left empty can be added later; saved details stay locked
@@ -15,7 +16,7 @@ Universal animal ID: a concept demo.
 - Admins can resend, replace or turn off a tag link
 - Owners choose what a scan shows: the animal, phone number, address
 - Tag chips are password-protected against rewriting
-- Tags can be tied to the chip's factory ID, to tell copies apart
+- Tags can be tied to the chip's factory ID (read on Android, typed on iPhone), to tell copies apart
 - Each tag has an engraved code; its QR code opens the front page, and the admin panel can scan it live or from a picture to check the tag
 - A privacy notice in three languages (fill in your details in docs/privacy.js)
 - Problem reports from customers, answered in an admin panel

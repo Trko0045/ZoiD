@@ -3,7 +3,7 @@
 if (window.top !== window.self) { document.documentElement.replaceChildren(); throw new Error("framed"); }
 
 // FILL THESE IN before you invite anyone
-const WHO = { name: "cmdrgreen", email: "zoid.help@gmail.com", mail: "google" };
+const WHO = { name: "[YOUR NAME]", email: "[YOUR EMAIL]", mail: "[YOUR EMAIL SERVICE]" };
 const UPDATED = "2027-01-01";
 
 const TITLE = ["Privacy notice", "Privatlivspolitik", "Polityka prywatności"];
