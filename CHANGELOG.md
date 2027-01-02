@@ -1,12 +1,18 @@
 # Changelog
 
+## 0.67.0 (2027-01-02)
+- Admins: a code from the email now opens the admin panel and tag check for x minutes (was x).
+  Customers keep x minutes
+- Petting: one pet a day for each animal, no matter who or which device. The owner can't pet their own
+  animal. Both get a random friendly message instead, in English, Danish and Polish
+- Admin panel: a late tap or slow answer can no longer open the panel on top of the code screen, and
+  Cancel after the time has run out goes straight to the confirm screen
 ## 0.65.0 (2027-01-01)
 - "New tag to sell" asks "are you sure" first. Making 10 tags at once is removed, in the panel and in
   the database, and confirming a tag returns to the list
 - Scanning a tag that an admin has not confirmed says it is not active yet (it offered to add it and
   then failed)
 - COMMANDS.md no longer has the command that gave a customer a tag without an admin writing it
-- Run setup.sql again
 ## 0.64.0 (2027-01-01)
 - Every login now needs a code from the email as well as the password, also after scanning a new tag.
   The database refuses a login made with a password alone. Everyone has to log in again

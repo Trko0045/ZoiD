@@ -34,11 +34,13 @@ function gate(text, { confirm = false, login = false } = {}) {
 }
 
 async function allowed() {
+  // while a code is waited for, its screen stays: a late tap or answer must not open the panel over it
+  if ($("code") && !$("code").hidden) return false;
   const { data } = await sb.auth.getSession();
   if (!data.session) { gate("Log in first.", { login: true }); return false; }
   me = data.session.user;
   if (!check(await sb.rpc("is_admin"))) { gate("This account is not an admin."); return false; }
-  if (!await confirmedMinutes()) { gate("Confirm by email to open the admin panel. It stays open for 10 minutes.", { confirm: true }); return false; }
+  if (!await confirmedSeconds(ADMIN_SECONDS)) { gate("Confirm by email to open the admin panel. It stays open for 30 minutes.", { confirm: true }); return false; }
   return true;
 }
 
@@ -678,7 +680,7 @@ $("gateConfirm").onclick = () => act(async () => {
 // Shows how long the panel stays open, and closes it when the time is up
 async function tickAdmin() {
   const open = !$("admin").hidden || !$("program").hidden;
-  const left = open ? await confirmedSeconds() : 0;
+  const left = open ? await confirmedSeconds(ADMIN_SECONDS) : 0;
   $("adminTimer").hidden = !left;
   const time = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
   $("adminLeft").textContent = T("Admin panel closes in {time}", { time });
@@ -686,8 +688,10 @@ async function tickAdmin() {
   if (open && !left) await allowed();   // shows the confirm screen
 }
 setInterval(() => act(tickAdmin), 1000);
-// A new email confirmation starts a new 10 minutes, in this tab too
+// A new email confirmation starts a new 30 minutes, in this tab too
 $("extend").onclick = () => act(() => sendConfirmCode(me.email));
+// Cancel on the code screen: if the time ran out meanwhile, show the confirm screen at once
+onCodeClosed = () => act(tickAdmin);
 // after a code: open the panel if it was closed; otherwise stay on the same screen
 onConfirmed = () => { if (!$("gate").hidden) return guarded(() => openView(view)); };
 

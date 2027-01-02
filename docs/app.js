@@ -75,6 +75,16 @@ async function uploadPhoto(file) {
 }
 const removePhoto = path => path && sb.storage.from("photos").remove([path]);
 
+const ENOUGH = "You already petted {name} enough, haven't you?";
+const OWNER_PET = [ENOUGH,
+  "{name} says: you can do that for real, you know.",
+  "Nice try. Petting your own screen doesn't count.",
+  "Your pets are best delivered in person. Go find {name}."];
+const ALREADY_PET = [ENOUGH,
+  "{name} has had today's pet. Come back tomorrow.",
+  "Easy there! {name}'s fur needs a rest until tomorrow.",
+  "{name} is all petted out for today.",
+  "One pet a day. {name} has a very strict schedule."];
 // ---------- finder page (opened by the NFC tag) ----------
 // Is the scanned tag on one of the logged-in user's animals? Only your own rows are readable.
 async function isMyTag(code) {
@@ -123,13 +133,22 @@ async function showTag(code) {
   if (lookupOnly && !a.missing) return box.append(el("p", T("This tag can only look up the animal."), "mut"));
 
   if (!a.missing) {
+    // said instead of a pet: to the owner, and to anyone after the day's one pet
+    const joke = list => { count.textContent = T(list[Math.floor(Math.random() * list.length)], { name: a.name }); };
     const count = el("p", "", "mut");
     const pet = btn("\u2764\uFE0F " + T("Pet {name}", { name: a.name }), () => act(async () => {
+      if (own) return joke(OWNER_PET);
       pet.disabled = true;
       const { data: total, error } = await sb.rpc("pet", { p_code: code });
-      if (error) { pet.disabled = false; throw error; }
+      if (error) {
+        pet.disabled = false;
+        if (/OWN_ANIMAL/.test(error.message)) return joke(OWNER_PET);
+        if (/ALREADY_PETTED/.test(error.message)) return joke(ALREADY_PET);
+        throw error;
+      }
       pet.textContent = "\u2764\uFE0F " + T("You petted {name}", { name: a.name });
       count.textContent = T("Pets so far: {n}", { n: total });
+      pet.disabled = false;   // another press gets one of the messages above
     }), "pet-button");
     box.append(pet, count);
     // tell the owner; the database ignores repeats for 15 minutes

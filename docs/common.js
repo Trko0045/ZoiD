@@ -75,11 +75,13 @@ function amr(session) {
   const part = session.access_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
   return JSON.parse(atob(part)).amr || [];
 }
-async function confirmedSeconds() {
+// how long a code keeps major actions open; the database has the same two limits
+const USER_SECONDS = 600, ADMIN_SECONDS = 1800;
+async function confirmedSeconds(lasts = USER_SECONDS) {
   const { data } = await sb.auth.getSession();
   if (!data.session) return 0;
   const last = Math.max(0, ...amr(data.session).filter(e => CODE_METHODS.includes(e.method)).map(e => e.timestamp));
-  return Math.max(0, Math.ceil(last + 600 - Date.now() / 1000));
+  return Math.max(0, Math.ceil(last + lasts - Date.now() / 1000));
 }
 const confirmedMinutes = async () => Math.ceil(await confirmedSeconds() / 60);
 
@@ -114,6 +116,7 @@ document.addEventListener("visibilitychange", () => {
 const CODE = "zoidCode", DONE = "zoidDone", RESET = "zoidMustReset";
 let codeBack = "";   // the screen to return to, when it is still there
 let onConfirmed = () => {};   // set by a page that needs to redraw after a confirmation
+let onCodeClosed = () => {};   // set by a page that needs to check itself after Cancel
 
 // what was just confirmed, if the page reloaded because of it
 const justDone = sessionStorage.getItem(DONE);
@@ -179,6 +182,7 @@ function closeCode() {
   if (!codeBack) return location.reload();
   $("code")?.remove();
   show(codeBack);
+  onCodeClosed();
 }
 
 async function useCode(token) {

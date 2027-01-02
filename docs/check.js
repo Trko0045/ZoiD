@@ -17,7 +17,7 @@ async function start() {
   show("public");
   const { data } = await sb.auth.getSession();
   if (!data.session || !check(await sb.rpc("is_admin"))) return;
-  const seconds = await confirmedSeconds();
+  const seconds = await confirmedSeconds(ADMIN_SECONDS);
   if (!seconds) return show("gate");
   closer = setTimeout(() => act(start), seconds * 1000);   // nothing stays on screen afterwards
   show("lookup");
@@ -27,7 +27,7 @@ async function start() {
 
 async function lookUp() {
   say("");
-  if (!await confirmedSeconds()) return start();
+  if (!await confirmedSeconds(ADMIN_SECONDS)) return start();
   const t = check(await sb.rpc("admin_check_tag", { p_code: $("find").value }));
   if (!t) return $("result").replaceChildren(el("p", T("Not one of our tags."), "warning"));
   const card = el("div", "", "card");
